@@ -418,8 +418,8 @@
                 🖥️ 实时预览
             </div>
             <div class="preview-tabs">
-                <button class="preview-tab active" onclick="switchTab('execution')">🔥 运行结果</button>
-                <button class="preview-tab" onclick="switchTab('preview')">🌐 网页预览</button>
+                <button class="preview-tab active" onclick="switchTab('execution', this)">🔥 运行结果</button>
+                <button class="preview-tab" onclick="switchTab('preview', this)">🌐 网页预览</button>
             </div>
             <div class="preview-content">
                 <div id="execution-panel" class="tab-content">
@@ -525,10 +525,22 @@
         }
 
         // 标签页切换
-        function switchTab(tab) {
+        function switchTab(tab, clickedElement) {
             // 更新标签页样式
             document.querySelectorAll('.preview-tab').forEach(t => t.classList.remove('active'));
-            event.target.classList.add('active');
+            
+            // 如果有传入点击的元素，就使用它；否则根据tab名称查找
+            if (clickedElement) {
+                clickedElement.classList.add('active');
+            } else {
+                // 根据tab名称查找对应的标签页按钮并激活
+                const tabs = document.querySelectorAll('.preview-tab');
+                tabs.forEach((tabElement, index) => {
+                    if ((tab === 'execution' && index === 0) || (tab === 'preview' && index === 1)) {
+                        tabElement.classList.add('active');
+                    }
+                });
+            }
 
             // 显示对应内容
             document.querySelectorAll('.tab-content').forEach(content => {

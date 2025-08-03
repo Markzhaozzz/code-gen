@@ -49,7 +49,11 @@ class Settings(BaseSettings):
     
     # 日志配置
     LOG_LEVEL: str = "INFO"
-    LOG_FORMAT: str = "json"
+    LOG_FORMAT: str = "json"  # "json" 或 "colored"
+    LOG_DIR: str = "logs"
+    LOG_ROTATION: str = "10 MB"
+    LOG_RETENTION: str = "30 days"
+    LOG_COMPRESSION: str = "zip"
     
     class Config:
         env_file = ".env"

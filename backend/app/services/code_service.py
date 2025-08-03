@@ -11,6 +11,11 @@ from ..models.code import CodeRequest, GeneratedCode
 from ..models.user import User
 from ..services.langchain_service import langchain_service
 from ..services.user_service import user_service
+from ..core.logging import get_code_generation_logger, get_logger
+
+# 初始化日志记录器
+logger = get_logger(__name__)
+code_gen_logger = get_code_generation_logger()
 
 
 class CodeService:
@@ -31,12 +36,37 @@ class CodeService:
     ) -> Dict[str, Any]:
         """生成代码的完整流程"""
         
+        # 记录代码生成请求
+        code_gen_logger.info(
+            f"🎯 开始代码生成任务",
+            extra={
+                "user_id": user_id,
+                "language": language,
+                "style": style,
+                "model_provider": model_provider,
+                "model_name": model_name,
+                "requirement_length": len(requirement),
+                "include_tests": include_tests,
+                "include_docs": include_docs,
+                "session_id": session_id
+            }
+        )
+        
         # 检查用户API配额
+        logger.info(f"🔍 检查用户 {user_id} API配额")
         user = await user_service.get_user_by_id(db, user_id)
-        if not user or user.api_quota <= 0:
+        if not user:
+            logger.error(f"❌ 用户 {user_id} 不存在")
+            raise Exception("用户不存在")
+        
+        if user.api_quota <= 0:
+            logger.warning(f"⚠️ 用户 {user_id} API配额不足: {user.api_quota}")
             raise Exception("API配额不足")
         
+        logger.info(f"✅ 用户 {user_id} 配额检查通过，剩余: {user.api_quota}")
+        
         # 创建代码请求记录
+        logger.info(f"📝 创建代码请求记录 (用户: {user_id})")
         code_request = await self.create_code_request(
             db=db,
             user_id=user_id,
@@ -49,13 +79,16 @@ class CodeService:
             model_name=model_name,
             session_id=session_id
         )
+        logger.info(f"✅ 代码请求记录创建成功，请求ID: {code_request.id}")
         
         try:
             # 更新请求状态为处理中
+            logger.info(f"⚙️ 更新请求 {code_request.id} 状态为处理中")
             code_request.status = "processing"
             await db.commit()
             
             # 调用LangChain服务生成代码
+            logger.info(f"🤖 开始调用 {model_provider} 模型生成代码")
             start_time = time.time()
             
             result = await langchain_service.generate_code(
@@ -69,11 +102,28 @@ class CodeService:
             )
             
             generation_time = time.time() - start_time
+            code_gen_logger.info(
+                f"🎉 代码生成完成，耗时: {generation_time:.2f}秒",
+                extra={
+                    "request_id": code_request.id,
+                    "generation_time": generation_time,
+                    "code_length": len(result.code),
+                    "model_provider": model_provider,
+                    "model_name": model_name
+                }
+            )
             
             # 代码质量检查
+            logger.info(f"🔍 开始代码质量检查 (请求: {code_request.id})")
             is_valid, errors = await self._validate_code(result.code, language)
             
+            if is_valid:
+                logger.info(f"✅ 代码质量检查通过 (请求: {code_request.id})")
+            else:
+                logger.warning(f"⚠️ 代码质量检查发现问题 (请求: {code_request.id}): {errors}")
+            
             # 保存生成结果
+            logger.info(f"💾 保存生成结果 (请求: {code_request.id})")
             generated_code = await self.save_generated_code(
                 db=db,
                 request_id=code_request.id,
@@ -86,11 +136,25 @@ class CodeService:
             )
             
             # 减少用户API配额
+            logger.info(f"🔢 减少用户 {user_id} API配额")
             await user_service.decrease_api_quota(db, user_id, 1)
             
             # 更新请求状态为完成
+            logger.info(f"✅ 更新请求 {code_request.id} 状态为完成")
             code_request.status = "completed"
             await db.commit()
+            
+            code_gen_logger.info(
+                f"🎊 代码生成任务完成",
+                extra={
+                    "request_id": code_request.id,
+                    "user_id": user_id,
+                    "success": True,
+                    "is_valid": is_valid,
+                    "total_time": generation_time,
+                    "code_length": len(result.code)
+                }
+            )
             
             return {
                 "request_id": code_request.id,
@@ -103,10 +167,32 @@ class CodeService:
             }
             
         except Exception as e:
+            # 记录错误
+            logger.error(
+                f"❌ 代码生成任务失败 (请求: {code_request.id}): {str(e)}",
+                extra={
+                    "request_id": code_request.id,
+                    "user_id": user_id,
+                    "error": str(e),
+                    "exception_type": type(e).__name__
+                }
+            )
+            
             # 更新请求状态为失败
             code_request.status = "failed"
             code_request.error_message = str(e)
             await db.commit()
+            
+            code_gen_logger.error(
+                f"💥 代码生成任务失败",
+                extra={
+                    "request_id": code_request.id,
+                    "user_id": user_id,
+                    "success": False,
+                    "error": str(e)
+                }
+            )
+            
             raise e
     
     async def create_code_request(
@@ -123,6 +209,17 @@ class CodeService:
         session_id: Optional[int] = None
     ) -> CodeRequest:
         """创建代码请求记录"""
+        
+        logger.info(
+            f"📝 创建代码请求记录",
+            extra={
+                "user_id": user_id,
+                "language": language,
+                "style": style,
+                "model_provider": model_provider,
+                "session_id": session_id
+            }
+        )
         
         code_request = CodeRequest(
             user_id=user_id,
@@ -141,6 +238,7 @@ class CodeService:
         await db.commit()
         await db.refresh(code_request)
         
+        logger.info(f"✅ 代码请求记录已创建，ID: {code_request.id}")
         return code_request
     
     async def save_generated_code(
@@ -157,6 +255,18 @@ class CodeService:
     ) -> GeneratedCode:
         """保存生成的代码"""
         
+        logger.info(
+            f"💾 保存生成的代码",
+            extra={
+                "request_id": request_id,
+                "code_length": len(generated_code),
+                "generation_time": generation_time,
+                "is_valid": is_valid,
+                "has_errors": bool(syntax_errors),
+                "has_warnings": bool(security_warnings)
+            }
+        )
+        
         generated_code_obj = GeneratedCode(
             request_id=request_id,
             generated_code=generated_code,
@@ -172,6 +282,7 @@ class CodeService:
         await db.commit()
         await db.refresh(generated_code_obj)
         
+        logger.info(f"✅ 生成的代码已保存，记录ID: {generated_code_obj.id}")
         return generated_code_obj
     
     async def get_user_code_history(
@@ -183,6 +294,15 @@ class CodeService:
     ) -> List[CodeRequest]:
         """获取用户代码生成历史"""
         
+        logger.info(
+            f"📋 获取用户 {user_id} 代码生成历史",
+            extra={
+                "user_id": user_id,
+                "limit": limit,
+                "offset": offset
+            }
+        )
+        
         result = await db.execute(
             select(CodeRequest)
             .options(selectinload(CodeRequest.generated_codes))
@@ -192,7 +312,9 @@ class CodeService:
             .offset(offset)
         )
         
-        return result.scalars().all()
+        history = result.scalars().all()
+        logger.info(f"✅ 获取到 {len(history)} 条历史记录 (用户: {user_id})")
+        return history
     
     async def get_code_request_by_id(
         self,
