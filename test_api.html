@@ -645,9 +645,11 @@
             }
         }
 
-        // 执行代码
+        // 执行代码（带自动修复）
         async function executeCode(code, language) {
             try {
+                console.log('⚡ 执行代码:', code.substring(0, 100) + '...');
+                
                 const response = await fetch(`${API_BASE}/api/v1/code/execute`, {
                     method: 'POST',
                     headers: {
@@ -660,14 +662,101 @@
                 });
 
                 const data = await response.json();
+                console.log('📥 执行结果:', data);
                 
                 if (data.error) {
-                    showExecutionResult(`❌ 执行错误：\n${data.error}`);
+                    // 检查是否需要自动修复
+                    if (data.auto_fix_suggestion) {
+                        showExecutionResult(`🔧 检测到代码问题，正在自动修复...\n\n${data.error}\n\n🤖 正在请求Claude生成更简洁的代码...`);
+                        
+                        // 自动重新生成更简单的代码
+                        setTimeout(() => {
+                            autoFixAndRegenerate();
+                        }, 2000);
+                    } else {
+                        showExecutionResult(`❌ 执行错误：\n${data.error}`);
+                    }
                 } else {
-                    showExecutionResult(`✅ 执行成功：\n\n${data.output || '程序执行完成，无输出内容。'}`);
+                    let result = `✅ 执行成功：\n\n${data.output || '程序执行完成，无输出内容。'}`;
+                    if (data.auto_fixed) {
+                        result = `🔧 代码已自动修复并成功执行！\n\n${result}`;
+                    }
+                    showExecutionResult(result);
                 }
             } catch (error) {
+                console.error('❌ 执行API错误:', error);
                 showExecutionResult(`❌ 执行失败：${error.message}\n\n请检查服务器连接。`);
+            }
+        }
+
+        // 自动修复并重新生成代码
+        async function autoFixAndRegenerate() {
+            const requirement = document.getElementById('requirement').value.trim();
+            const language = document.getElementById('language').value;
+            
+            if (!requirement) return;
+            
+            console.log('🤖 自动修复：重新生成更简洁的代码');
+            
+            try {
+                // 请求更简洁的代码
+                const enhancedRequirement = `${requirement}\n\n请生成最简洁、可执行的${language}代码，避免复杂语法，确保代码能直接运行。`;
+                
+                const response = await fetch(`${API_BASE}/api/v1/code/generate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        requirement: enhancedRequirement,
+                        language: language
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const data = await response.json();
+                console.log('✅ 自动修复：收到新代码', data);
+                
+                if (data.error) {
+                    showExecutionResult(`❌ 自动修复失败：${data.error}`);
+                } else {
+                    currentCode = data.code;
+                    showExecutionResult('🔧 正在执行自动修复的代码...');
+                    
+                    // 显示修复后的代码
+                    const resultDiv = document.getElementById('result');
+                    const escapedCode = escapeHtml(data.code);
+                    
+                    resultDiv.innerHTML = `
+                        <div class="result success">
+                            <h3>🔧 自动修复成功 - 重新生成的代码</h3>
+                            <div class="code-container">
+                                <button class="copy-btn" onclick="copyCode()">📋 复制代码</button>
+                                <pre><code class="language-${language}">${escapedCode}</code></pre>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <strong>🤖 修复说明：</strong><br>
+                                生成了更简洁、更易执行的代码版本
+                            </div>
+                        </div>
+                    `;
+                    
+                    // 代码高亮
+                    if (window.Prism) {
+                        Prism.highlightAll();
+                    }
+                    
+                    // 尝试再次执行
+                    if (language === 'python') {
+                        executeCode(data.code, language);
+                    }
+                }
+            } catch (error) {
+                console.error('❌ 自动修复失败:', error);
+                showExecutionResult(`❌ 自动修复失败：${error.message}\n\n请手动尝试生成更简单的代码。`);
             }
         }
 

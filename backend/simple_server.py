@@ -9,6 +9,8 @@ import tempfile
 import sys
 import io
 import contextlib
+import ast
+import re
 from dotenv import load_dotenv
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import urllib.parse
@@ -188,10 +190,88 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
         except Exception as e:
             return {"error": f"❌ 执行失败: {str(e)}"}
     
-    def _execute_python_code(self, code):
-        """执行Python代码"""
+    def _clean_and_fix_python_code(self, code):
+        """智能清理和修复Python代码"""
         try:
-            # 创建字符串缓冲区来捕获输出
+            # 第1步：去除Markdown格式
+            code = re.sub(r'```python\s*\n?', '', code)
+            code = re.sub(r'```\s*$', '', code)
+            code = re.sub(r'^```.*\n', '', code, flags=re.MULTILINE)
+            
+            # 第2步：清理多余的空行和缩进
+            lines = code.split('\n')
+            cleaned_lines = []
+            for line in lines:
+                stripped = line.strip()
+                if stripped:  # 只保留非空行
+                    cleaned_lines.append(stripped)
+            
+            # 第3步：智能缩进修复
+            if cleaned_lines:
+                # 检查是否需要缩进（如函数定义、类定义等）
+                result_lines = []
+                indent_level = 0
+                
+                for line in cleaned_lines:
+                    if line.endswith(':'):
+                        result_lines.append('    ' * indent_level + line)
+                        indent_level += 1
+                    elif line.startswith(('return', 'break', 'continue', 'pass')):
+                        result_lines.append('    ' * indent_level + line)
+                        if line in ['return', 'break', 'continue']:
+                            indent_level = max(0, indent_level - 1)
+                    elif line.startswith(('def ', 'class ', 'if ', 'for ', 'while ', 'try:')):
+                        if line.startswith(('def ', 'class ')):
+                            indent_level = 0
+                        result_lines.append('    ' * indent_level + line)
+                        indent_level += 1
+                    elif line.startswith(('except', 'finally', 'else')):
+                        indent_level = max(0, indent_level - 1)
+                        result_lines.append('    ' * indent_level + line)
+                        indent_level += 1
+                    else:
+                        result_lines.append('    ' * max(0, indent_level) + line)
+                
+                code = '\n'.join(result_lines)
+            
+            # 第4步：修复常见语法错误
+            code = re.sub(r'print\s+([^(])', r'print(\1)', code)  # print语句转函数
+            code = re.sub(r'(\w+)\s*=\s*input\s*$', r'\1 = input()', code, flags=re.MULTILINE)  # input函数
+            
+            # 第5步：语法验证
+            try:
+                ast.parse(code)
+                return code, None
+            except SyntaxError as e:
+                # 尝试简单修复
+                if 'invalid syntax' in str(e):
+                    # 尝试去除特殊字符
+                    fixed_code = re.sub(r'[^\w\s\(\)\[\]\{\}:;,\.\+\-\*/=<>!"\'\\]', '', code)
+                    try:
+                        ast.parse(fixed_code)
+                        return fixed_code, f"🔧 自动修复：去除了特殊字符"
+                    except:
+                        pass
+                
+                return code, f"⚠️ 语法警告：{str(e)}"
+                
+        except Exception as e:
+            return code, f"⚠️ 代码清理警告：{str(e)}"
+
+    def _execute_python_code(self, code):
+        """执行Python代码（带智能错误修复）"""
+        try:
+            # 第1步：智能代码清理和修复
+            cleaned_code, warning = self._clean_and_fix_python_code(code)
+            
+            if warning and "语法警告" in warning:
+                # 如果仍有语法错误，尝试请求Claude重新生成更简单的代码
+                return {
+                    "error": f"❌ 代码语法错误，正在尝试自动修复...\n\n原始错误：{warning}\n\n💡 建议：请尝试请求生成更简单的代码",
+                    "auto_fix_suggestion": True
+                }
+            
+            # 第2步：创建安全的执行环境
             output_buffer = io.StringIO()
             
             # 重定向stdout到缓冲区
@@ -210,22 +290,47 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
                     'dict': dict,
                     'tuple': tuple,
                     'set': set,
+                    # 添加常用数学和工具函数
+                    'abs': abs,
+                    'max': max,
+                    'min': min,
+                    'sum': sum,
+                    'sorted': sorted,
+                    'reversed': reversed,
+                    'enumerate': enumerate,
+                    'zip': zip,
                 }
                 
-                # 执行代码
-                exec(code, exec_globals)
+                # 执行清理后的代码
+                exec(cleaned_code, exec_globals)
             
             # 获取输出
             output = output_buffer.getvalue()
             
+            result = output if output else "✅ 代码执行完成，无输出内容。"
+            if warning:
+                result = f"🔧 {warning}\n\n{result}"
+            
             return {
-                "output": output if output else "✅ 代码执行完成，无输出内容。",
+                "output": result,
                 "language": "python",
-                "server": "simple-python-server"
+                "server": "simple-python-server",
+                "auto_fixed": bool(warning)
             }
             
         except Exception as e:
-            return {"error": f"Python执行错误: {str(e)}"}
+            # 如果执行仍然失败，提供详细的错误信息和建议
+            error_msg = str(e)
+            if "invalid syntax" in error_msg:
+                return {
+                    "error": f"❌ Python语法错误：{error_msg}\n\n🤖 自动修复建议：\n1. 请尝试生成更简单的代码\n2. 确保代码语法正确\n3. 避免使用复杂的语法结构",
+                    "auto_fix_suggestion": True
+                }
+            else:
+                return {
+                    "error": f"❌ Python执行错误：{error_msg}\n\n💡 这可能是运行时错误，代码语法是正确的",
+                    "runtime_error": True
+                }
     
     def _execute_javascript_code(self, code):
         """执行JavaScript代码（使用Node.js）"""
