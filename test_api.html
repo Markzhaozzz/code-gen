@@ -392,7 +392,7 @@
                 </div>
                 
                 <div class="btn-group">
-                    <button class="btn btn-primary" onclick="generateCode()">
+                    <button class="btn btn-primary" id="generateBtn" onclick="generateCode()">
                         <span>✨</span>
                         <span id="generateText">生成代码</span>
                     </button>
@@ -539,13 +539,19 @@
 
         // 生成代码
         async function generateCode() {
+            console.log('🚀 generateCode() 函数被调用');
+            
             const requirement = document.getElementById('requirement').value.trim();
             const language = document.getElementById('language').value;
             const resultDiv = document.getElementById('result');
-            const generateBtn = document.querySelector('.btn-primary');
+            const generateBtn = document.getElementById('generateBtn');
             const generateText = document.getElementById('generateText');
 
+            console.log('📝 需求:', requirement);
+            console.log('🔧 语言:', language);
+
             if (!requirement) {
+                console.log('❌ 需求为空');
                 showResult('error', '请输入代码需求描述');
                 return;
             }
@@ -556,22 +562,29 @@
             resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Claude AI 正在生成您的代码...</div>';
 
             try {
+                console.log('🌐 发送API请求到:', `${API_BASE}/api/v1/code/generate`);
+                const requestData = {
+                    requirement: requirement,
+                    language: language
+                };
+                console.log('📤 请求数据:', requestData);
+                
                 const response = await fetch(`${API_BASE}/api/v1/code/generate`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({
-                        requirement: requirement,
-                        language: language
-                    })
+                    body: JSON.stringify(requestData)
                 });
+
+                console.log('📥 响应状态:', response.status);
 
                 if (!response.ok) {
                     throw new Error(`HTTP ${response.status}`);
                 }
 
                 const data = await response.json();
+                console.log('✅ 收到响应数据:', data);
                 
                 if (data.error) {
                     showResult('error', '生成失败：' + data.error);
@@ -590,8 +603,9 @@
                     }
                 }
             } catch (error) {
-                showResult('error', '生成失败：连接服务器时出错。请确保后端服务器正在运行。');
-                console.error('Error:', error);
+                console.error('❌ API调用错误:', error);
+                showResult('error', `生成失败：${error.message}。请确保后端服务器正在运行。`);
+                showExecutionResult(`❌ 错误详情：\n${error.message}\n\n请检查：\n1. 后端服务器是否运行在 http://localhost:8001\n2. 网络连接是否正常\n3. 浏览器控制台是否有更多错误信息`);
             } finally {
                 generateBtn.disabled = false;
                 generateText.textContent = '生成代码';
@@ -783,10 +797,34 @@
 
         // 初始化
         window.addEventListener('load', () => {
+            console.log('🚀 页面加载完成，初始化中...');
+            
+            // 检查关键元素是否存在
+            const generateBtn = document.getElementById('generateBtn');
+            const requirement = document.getElementById('requirement');
+            const language = document.getElementById('language');
+            
+            console.log('🔍 检查关键元素:');
+            console.log('  - 生成按钮:', generateBtn ? '✅' : '❌');
+            console.log('  - 需求输入框:', requirement ? '✅' : '❌');
+            console.log('  - 语言选择:', language ? '✅' : '❌');
+            
+            // 添加事件监听器作为备份
+            if (generateBtn) {
+                generateBtn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    console.log('🖱️ 按钮点击事件被触发');
+                    generateCode();
+                });
+                console.log('✅ 事件监听器已添加');
+            }
+            
             checkServerStatus();
             
             // 定期检查服务器状态
             setInterval(checkServerStatus, 30000);
+            
+            console.log('✅ 初始化完成');
         });
     </script>
 </body>
