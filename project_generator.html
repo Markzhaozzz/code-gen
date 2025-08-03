@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚀 AI 大型项目生成器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: flex;
+            gap: 20px;
+            flex: 1;
+            min-height: 0;
+        }
+
+        /* 左侧面板 - 需求输入 */
+        .input-panel {
+            width: 350px;
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e1e8ed;
+            border-radius: 8px;
+            font-size: 14px;
+            resize: vertical;
+            min-height: 150px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-group select, .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e1e8ed;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group select:focus, .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .generate-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 25px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: auto;
+        }
+
+        .generate-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .generate-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* 中间面板 - 文件树 */
+        .files-panel {
+            width: 400px;
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f2f5;
+        }
+
+        .panel-title {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .project-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #667eea;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e1e8ed;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .file-tree {
+            flex: 1;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+        }
+
+        .file-item {
+            padding: 5px 10px;
+            cursor: pointer;
+            border-radius: 4px;
+            margin: 2px 0;
+            transition: background-color 0.2s;
+            user-select: none;
+        }
+
+        .file-item:hover {
+            background: #f0f2f5;
+        }
+
+        .file-item.selected {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .file-item.directory {
+            font-weight: 600;
+            color: #666;
+        }
+
+        .file-item.file {
+            padding-left: 25px;
+            color: #333;
+        }
+
+        .file-icon {
+            display: inline-block;
+            width: 16px;
+            margin-right: 5px;
+        }
+
+        /* 右侧面板 - 预览 */
+        .preview-panel {
+            flex: 1;
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .preview-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #f0f2f5;
+        }
+
+        .preview-tab {
+            padding: 10px 20px;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+            color: #666;
+        }
+
+        .preview-tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .preview-content {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .tab-content {
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        .code-editor {
+            width: 100%;
+            height: 100%;
+            border: 1px solid #e1e8ed;
+            border-radius: 8px;
+            padding: 15px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            background: #f8f9fa;
+            resize: none;
+            outline: none;
+        }
+
+        .preview-iframe {
+            width: 100%;
+            height: 100%;
+            border: 1px solid #e1e8ed;
+            border-radius: 8px;
+        }
+
+        .download-section {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 2px solid #f0f2f5;
+            display: flex;
+            gap: 10px;
+        }
+
+        .download-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+
+        .download-btn:hover {
+            background: #218838;
+        }
+
+        .download-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        /* 状态消息 */
+        .status-message {
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin: 10px 0;
+            font-weight: 500;
+        }
+
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status-warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        .status-info {
+            background: #cce7ff;
+            color: #004085;
+            border: 1px solid #b3d9ff;
+        }
+
+        /* 加载动画 */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 1200px) {
+            .main-content {
+                flex-direction: column;
+            }
+
+            .input-panel, .files-panel {
+                width: 100%;
+            }
+
+            .container {
+                height: auto;
+            }
+        }
+
+        /* 工具提示 */
+        .tooltip {
+            position: relative;
+            cursor: help;
+        }
+
+        .tooltip:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 AI 大型项目生成器</h1>
+            <p>用自然语言描述需求，AI 为您生成完整的项目代码</p>
+        </div>
+
+        <div class="main-content">
+            <!-- 左侧输入面板 -->
+            <div class="input-panel">
+                <div class="form-group">
+                    <label for="requirement">📝 项目需求描述</label>
+                    <textarea 
+                        id="requirement" 
+                        placeholder="详细描述您想要的项目功能，例如：&#10;&#10;我想要一个在线图书管理系统，包含：&#10;- 用户注册登录功能&#10;- 图书添加、编辑、删除&#10;- 图书搜索和分类&#10;- 借阅记录管理&#10;- 管理员后台&#10;&#10;技术要求：使用Python Flask框架，SQLite数据库，Bootstrap前端样式"
+                    ></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="projectType">🎯 项目类型</label>
+                    <select id="projectType">
+                        <option value="web_app">Web 应用</option>
+                        <option value="api_service">API 服务</option>
+                        <option value="desktop_app">桌面应用</option>
+                        <option value="data_analysis">数据分析</option>
+                        <option value="machine_learning">机器学习</option>
+                        <option value="game">游戏</option>
+                        <option value="mobile_app">移动应用</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="projectName">📁 项目名称（可选）</label>
+                    <input type="text" id="projectName" placeholder="my-awesome-project">
+                </div>
+
+                <div class="form-group">
+                    <label>⚙️ 生成选项</label>
+                    <div class="checkbox-group">
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="includeTests" checked>
+                            <label for="includeTests">包含单元测试</label>
+                        </div>
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="includeDocs" checked>
+                            <label for="includeDocs">包含文档</label>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="generate-btn" onclick="generateProject()">
+                    🚀 生成项目
+                </button>
+
+                <div id="statusMessage"></div>
+            </div>
+
+            <!-- 中间文件树面板 -->
+            <div class="files-panel">
+                <div class="panel-header">
+                    <div class="panel-title">📁 项目文件</div>
+                </div>
+
+                <div id="projectInfo" class="project-info" style="display: none;">
+                    <div><strong>项目ID:</strong> <span id="projectId">-</span></div>
+                    <div><strong>类型:</strong> <span id="projectTypeDisplay">-</span></div>
+                    <div><strong>进度:</strong> <span id="currentStep">-</span></div>
+                    <div class="progress-bar">
+                        <div id="progressFill" class="progress-fill"></div>
+                    </div>
+                    <div><strong>文件数:</strong> <span id="fileCount">0</span></div>
+                </div>
+
+                <div id="fileTree" class="file-tree">
+                    <div style="text-align: center; color: #999; padding: 50px 20px;">
+                        生成项目后，文件结构将显示在这里
+                    </div>
+                </div>
+
+                <div class="download-section" style="display: none;" id="downloadSection">
+                    <button class="download-btn" onclick="downloadProject()">
+                        📦 下载项目
+                    </button>
+                    <button class="download-btn" onclick="shareProject()" style="background: #007bff;">
+                        🔗 分享项目
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右侧预览面板 -->
+            <div class="preview-panel">
+                <div class="panel-header">
+                    <div class="panel-title">👁️ 项目预览</div>
+                </div>
+
+                <div class="preview-tabs">
+                    <button class="preview-tab active" onclick="switchPreviewTab('code', this)">
+                        💻 代码
+                    </button>
+                    <button class="preview-tab" onclick="switchPreviewTab('preview', this)">
+                        🌐 预览
+                    </button>
+                    <button class="preview-tab" onclick="switchPreviewTab('docs', this)">
+                        📚 文档
+                    </button>
+                </div>
+
+                <div class="preview-content">
+                    <div id="codePanel" class="tab-content">
+                        <textarea 
+                            id="codeEditor" 
+                            class="code-editor" 
+                            placeholder="选择文件后，代码内容将显示在这里..."
+                            readonly
+                        ></textarea>
+                    </div>
+
+                    <div id="previewPanel" class="tab-content" style="display: none;">
+                        <iframe id="previewIframe" class="preview-iframe" src="about:blank"></iframe>
+                    </div>
+
+                    <div id="docsPanel" class="tab-content" style="display: none;">
+                        <div id="docsContent" style="padding: 20px; line-height: 1.6;">
+                            生成项目后，文档内容将显示在这里
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentProject = null;
+        let currentFiles = {};
+
+        // 生成项目
+        async function generateProject() {
+            const requirement = document.getElementById('requirement').value.trim();
+            
+            if (requirement.length < 10) {
+                showStatus('请输入至少10个字符的项目需求描述', 'error');
+                return;
+            }
+
+            const generateBtn = document.querySelector('.generate-btn');
+            const originalText = generateBtn.innerHTML;
+            
+            generateBtn.disabled = true;
+            generateBtn.innerHTML = '<div class="loading"></div> 正在生成项目...';
+
+            try {
+                const requestData = {
+                    requirement: requirement,
+                    project_type: document.getElementById('projectType').value,
+                    project_name: document.getElementById('projectName').value || null,
+                    include_tests: document.getElementById('includeTests').checked,
+                    include_docs: document.getElementById('includeDocs').checked
+                };
+
+                const response = await fetch('http://localhost:8001/api/projects/generate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestData)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    currentProject = result;
+                    displayProject(result);
+                    await loadProjectFiles(result.project_id);
+                    showStatus('🎉 项目生成成功！', 'success');
+                } else {
+                    showStatus(`项目生成失败: ${result.errors.join(', ')}`, 'error');
+                }
+
+            } catch (error) {
+                console.error('生成项目时出错:', error);
+                showStatus(`生成失败: ${error.message}`, 'error');
+            } finally {
+                generateBtn.disabled = false;
+                generateBtn.innerHTML = originalText;
+            }
+        }
+
+        // 显示项目信息
+        function displayProject(project) {
+            document.getElementById('projectInfo').style.display = 'block';
+            document.getElementById('projectId').textContent = project.project_id;
+            document.getElementById('projectTypeDisplay').textContent = project.project_type;
+            document.getElementById('currentStep').textContent = project.current_step;
+            document.getElementById('progressFill').style.width = project.progress + '%';
+            document.getElementById('fileCount').textContent = project.file_count;
+            
+            if (project.progress === 100) {
+                document.getElementById('downloadSection').style.display = 'flex';
+            }
+        }
+
+        // 加载项目文件
+        async function loadProjectFiles(projectId) {
+            try {
+                const response = await fetch(`http://localhost:8001/api/projects/${projectId}`);
+                const projectDetail = await response.json();
+
+                currentFiles = {};
+                const fileTree = document.getElementById('fileTree');
+                fileTree.innerHTML = '';
+
+                // 构建文件树
+                const fileStructure = buildFileStructure(projectDetail.files);
+                renderFileTree(fileStructure, fileTree);
+
+                // 默认选择第一个文件
+                const firstFile = projectDetail.files.find(f => f.is_text);
+                if (firstFile) {
+                    selectFile(projectId, firstFile.path);
+                }
+
+            } catch (error) {
+                console.error('加载项目文件失败:', error);
+                showStatus('加载项目文件失败', 'error');
+            }
+        }
+
+        // 构建文件结构
+        function buildFileStructure(files) {
+            const structure = {};
+            
+            files.forEach(file => {
+                const parts = file.path.split('/');
+                let current = structure;
+                
+                for (let i = 0; i < parts.length; i++) {
+                    const part = parts[i];
+                    
+                    if (i === parts.length - 1) {
+                        // 文件
+                        current[part] = {
+                            type: 'file',
+                            path: file.path,
+                            size: file.size,
+                            is_text: file.is_text
+                        };
+                    } else {
+                        // 目录
+                        if (!current[part]) {
+                            current[part] = { type: 'directory', children: {} };
+                        }
+                        current = current[part].children;
+                    }
+                }
+            });
+            
+            return structure;
+        }
+
+        // 渲染文件树
+        function renderFileTree(structure, container, level = 0) {
+            Object.keys(structure).sort((a, b) => {
+                const aIsDir = structure[a].type === 'directory';
+                const bIsDir = structure[b].type === 'directory';
+                if (aIsDir && !bIsDir) return -1;
+                if (!aIsDir && bIsDir) return 1;
+                return a.localeCompare(b);
+            }).forEach(key => {
+                const item = structure[key];
+                const div = document.createElement('div');
+                div.className = `file-item ${item.type}`;
+                div.style.paddingLeft = (level * 20 + 10) + 'px';
+
+                const icon = item.type === 'directory' ? '📁' : 
+                           key.endsWith('.py') ? '🐍' :
+                           key.endsWith('.js') ? '📜' :
+                           key.endsWith('.html') ? '🌐' :
+                           key.endsWith('.css') ? '🎨' :
+                           key.endsWith('.md') ? '📝' : '📄';
+
+                div.innerHTML = `<span class="file-icon">${icon}</span>${key}`;
+
+                if (item.type === 'file' && item.is_text) {
+                    div.onclick = () => selectFile(currentProject.project_id, item.path);
+                }
+
+                container.appendChild(div);
+
+                if (item.type === 'directory') {
+                    renderFileTree(item.children, container, level + 1);
+                }
+            });
+        }
+
+        // 选择文件
+        async function selectFile(projectId, filePath) {
+            // 更新选中状态
+            document.querySelectorAll('.file-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            
+            event.target.classList.add('selected');
+
+            try {
+                const response = await fetch(`http://localhost:8001/api/projects/${projectId}/files/${filePath}`);
+                const fileData = await response.json();
+
+                document.getElementById('codeEditor').value = fileData.content;
+
+                // 如果是HTML文件，更新预览
+                if (filePath.endsWith('.html')) {
+                    const iframe = document.getElementById('previewIframe');
+                    const blob = new Blob([fileData.content], { type: 'text/html' });
+                    const url = URL.createObjectURL(blob);
+                    iframe.src = url;
+                }
+
+            } catch (error) {
+                console.error('加载文件内容失败:', error);
+                showStatus('加载文件内容失败', 'error');
+            }
+        }
+
+        // 切换预览选项卡
+        function switchPreviewTab(tab, element) {
+            // 更新选项卡状态
+            document.querySelectorAll('.preview-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            element.classList.add('active');
+
+            // 显示对应内容
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.style.display = 'none';
+            });
+            
+            document.getElementById(tab + 'Panel').style.display = 'block';
+        }
+
+        // 下载项目
+        async function downloadProject() {
+            if (!currentProject) {
+                showStatus('没有可下载的项目', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch(`http://localhost:8001/api/projects/${currentProject.project_id}/download`);
+                
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `project_${currentProject.project_id}.zip`;
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                    
+                    showStatus('项目下载成功！', 'success');
+                } else {
+                    showStatus('下载失败', 'error');
+                }
+            } catch (error) {
+                console.error('下载项目失败:', error);
+                showStatus('下载失败', 'error');
+            }
+        }
+
+        // 分享项目
+        function shareProject() {
+            if (!currentProject) {
+                showStatus('没有可分享的项目', 'error');
+                return;
+            }
+
+            const shareUrl = `${window.location.origin}${window.location.pathname}?project=${currentProject.project_id}`;
+            
+            if (navigator.share) {
+                navigator.share({
+                    title: 'AI生成的项目',
+                    text: '查看这个AI生成的项目',
+                    url: shareUrl
+                });
+            } else {
+                navigator.clipboard.writeText(shareUrl).then(() => {
+                    showStatus('分享链接已复制到剪贴板', 'success');
+                }).catch(() => {
+                    showStatus('复制分享链接失败', 'error');
+                });
+            }
+        }
+
+        // 显示状态消息
+        function showStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('statusMessage');
+            statusDiv.innerHTML = `<div class="status-message status-${type}">${message}</div>`;
+            
+            setTimeout(() => {
+                statusDiv.innerHTML = '';
+            }, 5000);
+        }
+
+        // 页面加载时检查URL参数
+        window.addEventListener('load', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const projectId = urlParams.get('project');
+            
+            if (projectId) {
+                // 加载分享的项目
+                loadSharedProject(projectId);
+            }
+        });
+
+        // 加载分享的项目
+        async function loadSharedProject(projectId) {
+            try {
+                showStatus('正在加载分享的项目...', 'info');
+                
+                const response = await fetch(`http://localhost:8001/api/projects/${projectId}`);
+                if (response.ok) {
+                    const projectDetail = await response.json();
+                    
+                    // 模拟项目数据
+                    currentProject = {
+                        project_id: projectId,
+                        project_type: projectDetail.metadata.project_type || 'web_app',
+                        progress: 100,
+                        current_step: 'completed',
+                        file_count: projectDetail.files.length
+                    };
+                    
+                    displayProject(currentProject);
+                    await loadProjectFiles(projectId);
+                    showStatus('项目加载成功！', 'success');
+                } else {
+                    showStatus('项目不存在或无法访问', 'error');
+                }
+            } catch (error) {
+                console.error('加载分享项目失败:', error);
+                showStatus('加载分享项目失败', 'error');
+            }
+        }
+
+        // 键盘快捷键
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    generateProject();
+                } else if (e.key === 's') {
+                    e.preventDefault();
+                    downloadProject();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
