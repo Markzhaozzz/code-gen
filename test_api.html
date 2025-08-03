@@ -1,153 +1,560 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Code Generator - Test Page</title>
+    <title>🤖 AI代码生成助手</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
     <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
         body {
-            font-family: Arial, sans-serif;
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
-            background-color: #f5f5f5;
-        }
-        .container {
-            background: white;
-            padding: 30px;
-            border-radius: 10px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        }
-        h1 {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
             color: #333;
-            text-align: center;
         }
-        .form-group {
-            margin-bottom: 20px;
-        }
-        label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: bold;
-        }
-        input, select, textarea {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid #ddd;
-            border-radius: 5px;
-            font-size: 14px;
-        }
-        textarea {
-            height: 100px;
-            resize: vertical;
-        }
-        button {
-            background: #007bff;
-            color: white;
-            padding: 12px 30px;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            font-size: 16px;
-        }
-        button:hover {
-            background: #0056b3;
-        }
-        button:disabled {
-            background: #ccc;
-            cursor: not-allowed;
-        }
-        .result {
-            margin-top: 20px;
+        
+        .container {
+            display: flex;
+            height: 100vh;
+            gap: 20px;
             padding: 20px;
-            background: #f8f9fa;
-            border-radius: 5px;
-            white-space: pre-wrap;
         }
-        .error {
-            background: #f8d7da;
-            color: #721c24;
-            border: 1px solid #f5c6cb;
+        
+        .left-panel {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            overflow-y: auto;
         }
-        .success {
-            background: #d4edda;
-            color: #155724;
-            border: 1px solid #c3e6cb;
+        
+        .right-panel {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
         }
-        .code {
-            background: #2d3748;
-            color: #e2e8f0;
-            padding: 15px;
-            border-radius: 5px;
-            font-family: 'Courier New', monospace;
-            overflow-x: auto;
-        }
-        .status {
+        
+        .panel-header {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: white;
+            padding: 20px;
+            border-radius: 15px 15px 0 0;
             text-align: center;
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+        
+        .panel-content {
+            padding: 30px;
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .form-group {
+            margin-bottom: 25px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #374151;
+            font-size: 1rem;
+        }
+        
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-family: inherit;
+            transition: all 0.3s ease;
+            background: white;
+        }
+        
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+        
+        .form-group textarea {
+            min-height: 120px;
+            resize: vertical;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: white;
+            flex: 1;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(79, 70, 229, 0.3);
+        }
+        
+        .btn-secondary {
+            background: #f3f4f6;
+            color: #374151;
+            border: 2px solid #e5e7eb;
+        }
+        
+        .btn-secondary:hover {
+            background: #e5e7eb;
+            transform: translateY(-1px);
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        
+        .result {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border-left: 4px solid #4f46e5;
+        }
+        
+        .result.error {
+            background: #fef2f2;
+            border-left-color: #ef4444;
+            color: #dc2626;
+        }
+        
+        .result.success {
+            background: #f0fdf4;
+            border-left-color: #10b981;
+            color: #065f46;
+        }
+        
+        .code-container {
+            position: relative;
+            margin: 15px 0;
+        }
+        
+        .code-container pre {
+            background: #1a1a1a !important;
+            border-radius: 8px;
+            padding: 20px;
+            overflow-x: auto;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        
+        .preview-tabs {
+            display: flex;
+            background: #f8fafc;
+            border-radius: 8px 8px 0 0;
+            margin: 20px 20px 0 20px;
+        }
+        
+        .preview-tab {
+            flex: 1;
+            padding: 12px 20px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            border-radius: 8px 8px 0 0;
+        }
+        
+        .preview-tab.active {
+            background: white;
+            color: #4f46e5;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .preview-content {
+            flex: 1;
+            background: white;
+            margin: 0 20px 20px 20px;
+            border-radius: 0 0 8px 8px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .preview-iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            min-height: 400px;
+        }
+        
+        .execution-output {
+            padding: 20px;
+            background: #1a1a1a;
+            color: #00ff00;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            white-space: pre-wrap;
+            overflow-y: auto;
+            min-height: 200px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            color: #6b7280;
+        }
+        
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #e5e7eb;
+            border-top: 2px solid #4f46e5;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .status-bar {
+            padding: 10px 20px;
+            background: #f8fafc;
+            border-top: 1px solid #e5e7eb;
+            font-size: 0.875rem;
+            color: #6b7280;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .example-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
             margin-bottom: 20px;
-            padding: 10px;
-            border-radius: 5px;
+        }
+        
+        .example-btn {
+            padding: 8px 16px;
+            background: #f3f4f6;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .example-btn:hover {
+            background: #e5e7eb;
+            border-color: #4f46e5;
+        }
+        
+        @media (max-width: 1024px) {
+            .container {
+                flex-direction: column;
+                height: auto;
+                min-height: 100vh;
+            }
+            
+            .left-panel, .right-panel {
+                flex: none;
+            }
+            
+            .right-panel {
+                min-height: 400px;
+            }
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>🤖 AI Code Generator</h1>
-        <div id="status" class="status">Checking server status...</div>
-        
-        <form id="codeForm">
-            <div class="form-group">
-                <label for="requirement">Code Requirement:</label>
-                <textarea id="requirement" placeholder="Describe what you want to generate, e.g., 'Create a function to calculate factorial'"></textarea>
+        <!-- 左侧面板：代码生成 -->
+        <div class="left-panel">
+            <div class="panel-header">
+                🤖 AI代码生成器
             </div>
-            
-            <div class="form-group">
-                <label for="language">Programming Language:</label>
-                <select id="language">
-                    <option value="python">Python</option>
-                    <option value="javascript">JavaScript</option>
-                    <option value="java">Java</option>
-                    <option value="cpp">C++</option>
-                    <option value="csharp">C#</option>
-                    <option value="go">Go</option>
-                    <option value="rust">Rust</option>
-                </select>
+            <div class="panel-content">
+                <div class="example-buttons">
+                    <button class="example-btn" onclick="setExample('palindrome')">回文检测</button>
+                    <button class="example-btn" onclick="setExample('calculator')">计算器</button>
+                    <button class="example-btn" onclick="setExample('webpage')">网页界面</button>
+                    <button class="example-btn" onclick="setExample('api')">API服务</button>
+                    <button class="example-btn" onclick="setExample('game')">小游戏</button>
+                </div>
+                
+                <div class="form-group">
+                    <label for="requirement">💡 代码需求描述</label>
+                    <textarea 
+                        id="requirement" 
+                        placeholder="请用中文或英文描述您想要生成的代码功能...
+                        
+例如：
+• 创建一个计算器程序
+• 编写一个网页登录界面  
+• 实现快速排序算法
+• 制作一个石头剪刀布游戏"
+                        rows="6"
+                    ></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="language">🔧 编程语言</label>
+                    <select id="language">
+                        <option value="python">Python</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="html">HTML/CSS</option>
+                        <option value="java">Java</option>
+                        <option value="cpp">C++</option>
+                        <option value="go">Go</option>
+                        <option value="rust">Rust</option>
+                        <option value="php">PHP</option>
+                        <option value="typescript">TypeScript</option>
+                        <option value="c">C</option>
+                    </select>
+                </div>
+                
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="generateCode()">
+                        <span>✨</span>
+                        <span id="generateText">生成代码</span>
+                    </button>
+                    <button class="btn btn-secondary" onclick="clearAll()">
+                        🗑️ 清空
+                    </button>
+                </div>
+                
+                <div id="result"></div>
             </div>
-            
-            <button type="submit" id="generateBtn">Generate Code</button>
-        </form>
+            <div class="status-bar">
+                <div class="status-indicator">
+                    <div class="status-dot"></div>
+                    <span id="serverStatus">Claude AI 服务器运行中</span>
+                </div>
+                <div>🚀 AI代码生成助手 v2.0</div>
+            </div>
+        </div>
         
-        <div id="result"></div>
+        <!-- 右侧面板：预览区域 -->
+        <div class="right-panel">
+            <div class="panel-header">
+                🖥️ 实时预览
+            </div>
+            <div class="preview-tabs">
+                <button class="preview-tab active" onclick="switchTab('execution')">🔥 运行结果</button>
+                <button class="preview-tab" onclick="switchTab('preview')">🌐 网页预览</button>
+            </div>
+            <div class="preview-content">
+                <div id="execution-panel" class="tab-content">
+                    <div class="execution-output" id="executionOutput">
+🚀 欢迎使用AI代码生成助手！
+
+请在左侧输入您的代码需求，生成代码后会在这里显示运行结果。
+
+支持的功能：
+• Python程序自动执行
+• JavaScript代码在线运行  
+• HTML网页实时预览
+• 其他语言语法检查
+
+开始创建您的第一个AI生成代码吧！ ✨
+                    </div>
+                </div>
+                <div id="preview-panel" class="tab-content" style="display: none;">
+                    <iframe id="previewFrame" class="preview-iframe" srcdoc="
+                        <html>
+                        <head>
+                            <style>
+                                body { 
+                                    font-family: Arial, sans-serif; 
+                                    padding: 40px; 
+                                    text-align: center; 
+                                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                    color: white;
+                                    margin: 0;
+                                    min-height: 100vh;
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: center;
+                                    flex-direction: column;
+                                }
+                                .welcome { 
+                                    background: rgba(255,255,255,0.1); 
+                                    padding: 30px; 
+                                    border-radius: 15px; 
+                                    backdrop-filter: blur(10px);
+                                }
+                            </style>
+                        </head>
+                        <body>
+                            <div class='welcome'>
+                                <h2>🌐 网页预览区域</h2>
+                                <p>生成HTML/CSS/JavaScript代码后，会在这里实时预览网页效果</p>
+                                <p>支持完整的前端代码预览和交互</p>
+                            </div>
+                        </body>
+                        </html>
+                    "></iframe>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
         const API_BASE = 'http://localhost:8001';
-        
-        // Check server status
-        async function checkStatus() {
-            const statusDiv = document.getElementById('status');
+        let currentCode = '';
+        let currentLanguage = '';
+
+        // 检查服务器状态
+        async function checkServerStatus() {
             try {
                 const response = await fetch(`${API_BASE}/health`);
-                if (response.ok) {
-                    statusDiv.innerHTML = '✅ Server is running';
-                    statusDiv.className = 'status success';
-                } else {
-                    throw new Error('Server not responding');
-                }
+                const data = await response.json();
+                document.getElementById('serverStatus').textContent = `Claude AI 服务器运行中 (${data.status})`;
             } catch (error) {
-                statusDiv.innerHTML = '❌ Server not running. Please start the backend server first.';
-                statusDiv.className = 'status error';
+                document.getElementById('serverStatus').textContent = '❌ 服务器连接失败';
             }
         }
-        
-        // Generate code
-        async function generateCode(requirement, language) {
+
+        // 示例代码设置
+        function setExample(type) {
+            const examples = {
+                palindrome: {
+                    requirement: '编写一个函数来检测字符串是否为回文（正读反读都一样）',
+                    language: 'python'
+                },
+                calculator: {
+                    requirement: '创建一个支持加减乘除的计算器程序，带有用户输入界面',
+                    language: 'python'
+                },
+                webpage: {
+                    requirement: '制作一个美观的个人简历网页，包含姓名、技能、经历等信息',
+                    language: 'html'
+                },
+                api: {
+                    requirement: '创建一个简单的REST API服务，支持用户注册和登录功能',
+                    language: 'python'
+                },
+                game: {
+                    requirement: '制作一个石头剪刀布游戏，包含计分和游戏历史记录',
+                    language: 'javascript'
+                }
+            };
+
+            if (examples[type]) {
+                document.getElementById('requirement').value = examples[type].requirement;
+                document.getElementById('language').value = examples[type].language;
+            }
+        }
+
+        // 标签页切换
+        function switchTab(tab) {
+            // 更新标签页样式
+            document.querySelectorAll('.preview-tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+
+            // 显示对应内容
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.style.display = 'none';
+            });
+            document.getElementById(tab + '-panel').style.display = 'block';
+        }
+
+        // 生成代码
+        async function generateCode() {
+            const requirement = document.getElementById('requirement').value.trim();
+            const language = document.getElementById('language').value;
             const resultDiv = document.getElementById('result');
-            const generateBtn = document.getElementById('generateBtn');
-            
+            const generateBtn = document.querySelector('.btn-primary');
+            const generateText = document.getElementById('generateText');
+
+            if (!requirement) {
+                showResult('error', '请输入代码需求描述');
+                return;
+            }
+
+            // 显示加载状态
             generateBtn.disabled = true;
-            generateBtn.textContent = 'Generating...';
-            
+            generateText.innerHTML = '<div class="spinner"></div>生成中...';
+            resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Claude AI 正在生成您的代码...</div>';
+
             try {
                 const response = await fetch(`${API_BASE}/api/v1/code/generate`, {
                     method: 'POST',
@@ -159,76 +566,228 @@
                         language: language
                     })
                 });
-                
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
                 const data = await response.json();
                 
                 if (data.error) {
-                    resultDiv.innerHTML = `<div class="result error"><strong>Error:</strong><br>${data.error}</div>`;
+                    showResult('error', '生成失败：' + data.error);
                 } else {
-                    resultDiv.innerHTML = `
-                        <div class="result success">
-                            <strong>Generated Code:</strong>
-                            <div class="code">${escapeHtml(data.code)}</div>
-                            <br>
-                            <strong>Explanation:</strong><br>
-                            ${escapeHtml(data.explanation)}
-                        </div>
-                    `;
+                    currentCode = data.code;
+                    currentLanguage = language;
+                    showGeneratedCode(data.code, data.explanation, language);
+                    
+                    // 自动执行或预览代码
+                    if (language === 'python') {
+                        executeCode(data.code, language);
+                    } else if (language === 'html' || language === 'javascript') {
+                        previewWebCode(data.code, language);
+                    } else {
+                        showExecutionResult('代码生成完成！\n\n该语言暂不支持自动执行，请复制代码到相应环境中运行。');
+                    }
                 }
             } catch (error) {
-                resultDiv.innerHTML = `<div class="result error"><strong>Error:</strong><br>Failed to connect to server. Make sure the backend is running.</div>`;
+                showResult('error', '生成失败：连接服务器时出错。请确保后端服务器正在运行。');
+                console.error('Error:', error);
+            } finally {
+                generateBtn.disabled = false;
+                generateText.textContent = '生成代码';
             }
-            
-            generateBtn.disabled = false;
-            generateBtn.textContent = 'Generate Code';
         }
-        
+
+        // 显示生成的代码
+        function showGeneratedCode(code, explanation, language) {
+            const resultDiv = document.getElementById('result');
+            const escapedCode = escapeHtml(code);
+            
+            resultDiv.innerHTML = `
+                <div class="result success">
+                    <h3>✅ 代码生成成功</h3>
+                    <div class="code-container">
+                        <button class="copy-btn" onclick="copyCode()">📋 复制代码</button>
+                        <pre><code class="language-${language}">${escapedCode}</code></pre>
+                    </div>
+                    <div style="margin-top: 15px;">
+                        <strong>🧠 AI解释：</strong><br>
+                        ${escapeHtml(explanation)}
+                    </div>
+                    <div style="margin-top: 15px;">
+                        <button class="btn btn-secondary" onclick="executeCodeManually()" style="margin-right: 10px;">
+                            🚀 手动执行
+                        </button>
+                        <button class="btn btn-secondary" onclick="downloadCode()">
+                            💾 下载代码
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            // 代码高亮
+            if (window.Prism) {
+                Prism.highlightAll();
+            }
+        }
+
+        // 执行代码
+        async function executeCode(code, language) {
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/code/execute`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        code: code,
+                        language: language
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.error) {
+                    showExecutionResult(`❌ 执行错误：\n${data.error}`);
+                } else {
+                    showExecutionResult(`✅ 执行成功：\n\n${data.output || '程序执行完成，无输出内容。'}`);
+                }
+            } catch (error) {
+                showExecutionResult(`❌ 执行失败：${error.message}\n\n请检查服务器连接。`);
+            }
+        }
+
+        // 手动执行代码
+        function executeCodeManually() {
+            if (currentCode && currentLanguage) {
+                executeCode(currentCode, currentLanguage);
+            }
+        }
+
+        // 预览Web代码
+        function previewWebCode(code, language) {
+            const previewFrame = document.getElementById('previewFrame');
+            
+            if (language === 'html') {
+                previewFrame.srcdoc = code;
+                switchTab('preview');
+                showExecutionResult('✅ HTML代码已在网页预览中显示');
+            } else if (language === 'javascript') {
+                const htmlWrapper = `
+                    <html>
+                    <head>
+                        <meta charset="UTF-8">
+                        <style>
+                            body { font-family: Arial, sans-serif; padding: 20px; }
+                            .output { background: #f5f5f5; padding: 15px; border-radius: 5px; margin: 10px 0; }
+                        </style>
+                    </head>
+                    <body>
+                        <h3>JavaScript 代码执行结果：</h3>
+                        <div id="output" class="output">正在执行代码...</div>
+                        <script>
+                            // 重定向console.log到页面显示
+                            const output = document.getElementById('output');
+                            const originalLog = console.log;
+                            console.log = function(...args) {
+                                output.innerHTML += args.join(' ') + '<br>';
+                                originalLog.apply(console, arguments);
+                            };
+                            
+                            try {
+                                ${code}
+                                if (output.innerHTML === '正在执行代码...') {
+                                    output.innerHTML = '代码执行完成，无控制台输出。';
+                                }
+                            } catch(e) {
+                                output.innerHTML = '❌ 错误: ' + e.message;
+                            }
+                        </script>
+                    </body>
+                    </html>
+                `;
+                previewFrame.srcdoc = htmlWrapper;
+                switchTab('preview');
+                showExecutionResult('✅ JavaScript代码已在网页预览中执行');
+            }
+        }
+
+        // 显示执行结果
+        function showExecutionResult(result) {
+            document.getElementById('executionOutput').textContent = result;
+        }
+
+        // 显示结果
+        function showResult(type, message) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = `<div class="result ${type}"><strong>${type === 'error' ? '❌ 错误' : '✅ 成功'}：</strong><br>${escapeHtml(message)}</div>`;
+        }
+
+        // 复制代码
+        function copyCode() {
+            if (currentCode) {
+                navigator.clipboard.writeText(currentCode).then(() => {
+                    showResult('success', '代码已复制到剪贴板');
+                }).catch(() => {
+                    showResult('error', '复制失败，请手动选择代码复制');
+                });
+            }
+        }
+
+        // 下载代码
+        function downloadCode() {
+            if (currentCode) {
+                const extensions = {
+                    'python': 'py',
+                    'javascript': 'js',
+                    'html': 'html',
+                    'java': 'java',
+                    'cpp': 'cpp',
+                    'go': 'go',
+                    'rust': 'rs',
+                    'php': 'php',
+                    'typescript': 'ts',
+                    'c': 'c'
+                };
+                
+                const ext = extensions[currentLanguage] || 'txt';
+                const filename = `ai_generated_code.${ext}`;
+                
+                const blob = new Blob([currentCode], { type: 'text/plain' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.click();
+                window.URL.revokeObjectURL(url);
+                
+                showResult('success', `代码已下载为 ${filename}`);
+            }
+        }
+
+        // 清空所有内容
+        function clearAll() {
+            document.getElementById('requirement').value = '';
+            document.getElementById('result').innerHTML = '';
+            document.getElementById('executionOutput').textContent = '清空完成，请输入新的代码需求开始生成。';
+            currentCode = '';
+            currentLanguage = '';
+        }
+
+        // HTML转义
         function escapeHtml(text) {
             const div = document.createElement('div');
             div.textContent = text;
             return div.innerHTML;
         }
-        
-        // Form submission
-        document.getElementById('codeForm').addEventListener('submit', function(e) {
-            e.preventDefault();
-            const requirement = document.getElementById('requirement').value.trim();
-            const language = document.getElementById('language').value;
+
+        // 初始化
+        window.addEventListener('load', () => {
+            checkServerStatus();
             
-            if (!requirement) {
-                alert('Please enter a code requirement');
-                return;
-            }
-            
-            generateCode(requirement, language);
+            // 定期检查服务器状态
+            setInterval(checkServerStatus, 30000);
         });
-        
-        // Check status on load
-        checkStatus();
-        
-        // Example requirements
-        const examples = [
-            'Create a function to calculate the factorial of a number',
-            'Write a function to check if a string is a palindrome',
-            'Create a simple calculator class with basic operations',
-            'Write a function to find the largest element in an array',
-            'Create a function to merge two sorted lists'
-        ];
-        
-        // Add example button
-        setTimeout(() => {
-            const form = document.getElementById('codeForm');
-            const exampleBtn = document.createElement('button');
-            exampleBtn.type = 'button';
-            exampleBtn.textContent = 'Try Example';
-            exampleBtn.style.marginLeft = '10px';
-            exampleBtn.style.background = '#28a745';
-            exampleBtn.onclick = () => {
-                const randomExample = examples[Math.floor(Math.random() * examples.length)];
-                document.getElementById('requirement').value = randomExample;
-            };
-            document.getElementById('generateBtn').parentNode.appendChild(exampleBtn);
-        }, 100);
     </script>
 </body>
 </html>

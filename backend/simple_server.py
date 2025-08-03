@@ -4,6 +4,11 @@
 """
 import json
 import os
+import subprocess
+import tempfile
+import sys
+import io
+import contextlib
 from dotenv import load_dotenv
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import urllib.parse
@@ -32,7 +37,8 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
                 "port": 8001,
                 "endpoints": {
                     "health": "/health",
-                    "generate": "POST /api/v1/code/generate"
+                    "generate": "POST /api/v1/code/generate",
+                    "execute": "POST /api/v1/code/execute"
                 }
             }
         elif self.path == '/health':
@@ -70,6 +76,34 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
                 
             except Exception as e:
                 self._send_error(500, f"Server error: {str(e)}")
+        
+        elif self.path == '/api/v1/code/execute':
+            try:
+                # 读取请求数据
+                content_length = int(self.headers['Content-Length'])
+                post_data = self.rfile.read(content_length)
+                request_data = json.loads(post_data.decode('utf-8'))
+                
+                code = request_data.get('code', '')
+                language = request_data.get('language', 'python')
+                
+                if not code:
+                    self._send_error(400, "Code is required")
+                    return
+                
+                # 执行代码
+                result = self._execute_code(code, language)
+                
+                self.send_response(200)
+                self.send_header('Content-type', 'application/json')
+                self._set_cors_headers()
+                self.end_headers()
+                
+                self.wfile.write(json.dumps(result, ensure_ascii=False).encode('utf-8'))
+                
+            except Exception as e:
+                self._send_error(500, f"Server error: {str(e)}")
+        
         else:
             self._send_error(404, "Not found")
     
@@ -138,6 +172,104 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
         except Exception as e:
             return {"error": f"❌ Generation failed: {str(e)}"}
     
+    def _execute_code(self, code, language):
+        """执行代码并返回结果"""
+        try:
+            if language == 'python':
+                return self._execute_python_code(code)
+            elif language == 'javascript':
+                return self._execute_javascript_code(code)
+            else:
+                return {
+                    "output": f"暂不支持 {language} 语言的代码执行。\n支持的语言：Python, JavaScript",
+                    "language": language,
+                    "server": "simple-python-server"
+                }
+        except Exception as e:
+            return {"error": f"❌ 执行失败: {str(e)}"}
+    
+    def _execute_python_code(self, code):
+        """执行Python代码"""
+        try:
+            # 创建字符串缓冲区来捕获输出
+            output_buffer = io.StringIO()
+            
+            # 重定向stdout到缓冲区
+            with contextlib.redirect_stdout(output_buffer):
+                # 创建执行环境
+                exec_globals = {
+                    '__builtins__': __builtins__,
+                    'print': print,
+                    'input': lambda prompt='': f"[模拟输入] {prompt}",
+                    'range': range,
+                    'len': len,
+                    'str': str,
+                    'int': int,
+                    'float': float,
+                    'list': list,
+                    'dict': dict,
+                    'tuple': tuple,
+                    'set': set,
+                }
+                
+                # 执行代码
+                exec(code, exec_globals)
+            
+            # 获取输出
+            output = output_buffer.getvalue()
+            
+            return {
+                "output": output if output else "✅ 代码执行完成，无输出内容。",
+                "language": "python",
+                "server": "simple-python-server"
+            }
+            
+        except Exception as e:
+            return {"error": f"Python执行错误: {str(e)}"}
+    
+    def _execute_javascript_code(self, code):
+        """执行JavaScript代码（使用Node.js）"""
+        try:
+            # 检查是否安装了Node.js
+            try:
+                subprocess.run(['node', '--version'], 
+                             capture_output=True, check=True, timeout=5)
+            except (subprocess.CalledProcessError, FileNotFoundError):
+                return {"error": "❌ Node.js未安装，无法执行JavaScript代码"}
+            
+            # 创建临时文件
+            with tempfile.NamedTemporaryFile(mode='w', suffix='.js', delete=False) as f:
+                f.write(code)
+                temp_file = f.name
+            
+            try:
+                # 执行JavaScript代码
+                result = subprocess.run(
+                    ['node', temp_file],
+                    capture_output=True,
+                    text=True,
+                    timeout=10
+                )
+                
+                if result.returncode == 0:
+                    output = result.stdout
+                    return {
+                        "output": output if output else "✅ JavaScript代码执行完成，无输出内容。",
+                        "language": "javascript",
+                        "server": "simple-python-server"
+                    }
+                else:
+                    return {"error": f"JavaScript执行错误: {result.stderr}"}
+                    
+            finally:
+                # 清理临时文件
+                os.unlink(temp_file)
+                
+        except subprocess.TimeoutExpired:
+            return {"error": "❌ 代码执行超时（10秒）"}
+        except Exception as e:
+            return {"error": f"JavaScript执行失败: {str(e)}"}
+    
     def log_message(self, format, *args):
         """自定义日志格式"""
         print(f"[{self.date_time_string()}] {format % args}")
@@ -151,6 +283,7 @@ def main():
     print(f"📡 Server: http://localhost:{port}")
     print(f"🏥 Health: http://localhost:{port}/health")
     print(f"🤖 API: POST http://localhost:{port}/api/v1/code/generate")
+    print(f"⚡ Execute: POST http://localhost:{port}/api/v1/code/execute")
     print(f"⚠️  Make sure ANTHROPIC_API_KEY is set in .env file")
     print(f"🛑 Press Ctrl+C to stop")
     print("-" * 50)
