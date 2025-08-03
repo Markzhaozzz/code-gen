@@ -1,0 +1,41 @@
+# 应用配置
+APP_NAME=AI代码生成助手
+APP_VERSION=0.1.0
+DEBUG=false
+
+# 服务器配置
+HOST=0.0.0.0
+PORT=8000
+
+# 安全配置
+SECRET_KEY=your-super-secret-key-change-this-in-production
+ACCESS_TOKEN_EXPIRE_MINUTES=1440
+
+# 数据库配置
+DATABASE_URL=postgresql+asyncpg://codegen_user:codegen_pass@localhost:5432/codegen_db
+REDIS_URL=redis://localhost:6379/0
+
+# 大模型API配置
+OPENAI_API_KEY=your-openai-api-key
+ANTHROPIC_API_KEY=your-anthropic-api-key
+DEFAULT_MODEL_PROVIDER=anthropic
+DEFAULT_MODEL_NAME=claude-sonnet-4-20250514
+
+# LangChain配置
+LANGCHAIN_TRACING_V2=false
+LANGCHAIN_API_KEY=your-langchain-api-key
+
+# 限流配置
+RATE_LIMIT_PER_MINUTE=60
+MAX_REQUEST_SIZE=1048576
+
+# CORS配置
+ALLOWED_ORIGINS=["http://localhost:3000","http://localhost:8080","http://127.0.0.1:3000"]
+
+# 缓存配置
+CACHE_TTL=3600
+ENABLE_CACHE=true
+
+# 日志配置
+LOG_LEVEL=INFO
+LOG_FORMAT=json 
