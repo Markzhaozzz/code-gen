@@ -4,10 +4,11 @@ LangChain集成服务 - 大模型调用管理
 import hashlib
 import time
 from typing import Dict, List, Optional, Any
-from langchain.chat_models import ChatOpenAI, ChatAnthropic
-from langchain.schema import HumanMessage, SystemMessage
-from langchain.prompts import ChatPromptTemplate, PromptTemplate
-from langchain.output_parsers import PydanticOutputParser
+from langchain_openai import ChatOpenAI
+from langchain_anthropic import ChatAnthropic
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.prompts import ChatPromptTemplate, PromptTemplate
+from langchain_core.output_parsers import PydanticOutputParser
 from pydantic import BaseModel, Field
 
 from ..core.config import settings
@@ -116,15 +117,15 @@ class LangChainService:
         if model_key not in self.models:
             if provider == "openai":
                 self.models[model_key] = ChatOpenAI(
-                    model_name=model_name,
-                    openai_api_key=settings.OPENAI_API_KEY,
+                    model=model_name,
+                    api_key=settings.OPENAI_API_KEY,
                     temperature=0.1,
                     max_tokens=2048
                 )
             elif provider == "anthropic":
                 self.models[model_key] = ChatAnthropic(
                     model=model_name,
-                    anthropic_api_key=settings.ANTHROPIC_API_KEY,
+                    api_key=settings.ANTHROPIC_API_KEY,
                     temperature=0.1,
                     max_tokens=2048
                 )

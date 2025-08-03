@@ -214,9 +214,9 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
         try:
             logger.info(f"🔑 检查 Anthropic API 密钥配置")
             api_key = os.getenv('ANTHROPIC_API_KEY')
-            if not api_key:
-                logger.error("❌ ANTHROPIC_API_KEY 未配置")
-                return {"error": "❌ ANTHROPIC_API_KEY not configured in .env file"}
+            if not api_key or api_key == "your-anthropic-api-key-here":
+                logger.warning("⚠️ API密钥未配置，使用本地模式")
+                return self._generate_code_local(requirement, language)
             
             logger.info(f"🤖 初始化 Anthropic 客户端")
             import anthropic
@@ -299,7 +299,401 @@ EXPLANATION:
             return {"error": "❌ Anthropic library not installed. Run: pip install anthropic"}
         except Exception as e:
             logger.error(f"❌ 代码生成异常: {str(e)}")
+            if "Connection" in str(e) or "network" in str(e).lower():
+                logger.warning("🏠 API连接失败，切换到本地模式")
+                return self._generate_code_local(requirement, language)
             return {"error": f"❌ Generation failed: {str(e)}"}
+    
+    def _generate_code_local(self, requirement, language):
+        """本地模式代码生成（模板生成）"""
+        import time
+        start_time = time.time()
+        
+        logger.info(f"🏠 使用本地模式生成 {language} 代码")
+        
+        try:
+            if language.lower() == 'html':
+                code = self._generate_html_template(requirement)
+                explanation = "本地模式生成的HTML模板，包含基础结构和样式。"
+            elif language.lower() == 'python':
+                code = self._generate_python_template(requirement)
+                explanation = "本地模式生成的Python模板，包含基础函数结构。"
+            elif language.lower() == 'javascript':
+                code = self._generate_javascript_template(requirement)
+                explanation = "本地模式生成的JavaScript模板，包含基础功能。"
+            else:
+                code = f"# {requirement}\n# 本地模式生成的 {language} 代码模板\n\n"
+                explanation = f"本地模式生成的{language}代码模板。"
+            
+            total_time = time.time() - start_time
+            logger.info(f"✅ 本地模式代码生成完成，耗时: {total_time:.2f}秒")
+            
+            return {
+                "code": code,
+                "explanation": explanation + "\n\n💡 提示：这是本地生成的模板。要使用AI生成功能，请配置有效的ANTHROPIC_API_KEY。",
+                "language": language,
+                "server": "simple-python-server (local mode)",
+                "generation_time": total_time,
+                "local_mode": True
+            }
+        except Exception as e:
+            logger.error(f"❌ 本地模式生成失败: {str(e)}")
+            return {"error": f"❌ Local generation failed: {str(e)}"}
+    
+    def _generate_html_template(self, requirement):
+        """生成HTML模板"""
+        if "简历" in requirement or "resume" in requirement.lower():
+            return '''<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人简历</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .resume-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #2c3e50, #3498db);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .content {
+            padding: 40px;
+        }
+        
+        .section {
+            margin-bottom: 30px;
+        }
+        
+        .section h2 {
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 5px;
+            margin-bottom: 15px;
+        }
+        
+        .skill-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .skill-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #3498db;
+        }
+        
+        .experience-item {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 5px;
+        }
+        
+        .experience-item h3 {
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        
+        .experience-date {
+            color: #7f8c8d;
+            font-style: italic;
+            margin-bottom: 10px;
+        }
+        
+        .contact-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .contact-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="resume-container">
+        <div class="header">
+            <h1>张三</h1>
+            <p>全栈开发工程师</p>
+        </div>
+        
+        <div class="content">
+            <div class="section">
+                <h2>联系方式</h2>
+                <div class="contact-info">
+                    <div class="contact-item">
+                        <span>📧</span>
+                        <span>zhangsan@email.com</span>
+                    </div>
+                    <div class="contact-item">
+                        <span>📱</span>
+                        <span>138-1234-5678</span>
+                    </div>
+                    <div class="contact-item">
+                        <span>🌐</span>
+                        <span>github.com/zhangsan</span>
+                    </div>
+                    <div class="contact-item">
+                        <span>📍</span>
+                        <span>北京市朝阳区</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2>专业技能</h2>
+                <div class="skill-grid">
+                    <div class="skill-item">
+                        <h4>前端开发</h4>
+                        <p>HTML5, CSS3, JavaScript, Vue.js, React</p>
+                    </div>
+                    <div class="skill-item">
+                        <h4>后端开发</h4>
+                        <p>Python, Node.js, FastAPI, Express</p>
+                    </div>
+                    <div class="skill-item">
+                        <h4>数据库</h4>
+                        <p>MySQL, PostgreSQL, MongoDB, Redis</p>
+                    </div>
+                    <div class="skill-item">
+                        <h4>工具&平台</h4>
+                        <p>Git, Docker, AWS, Linux</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2>工作经历</h2>
+                <div class="experience-item">
+                    <h3>高级全栈开发工程师 - 科技公司</h3>
+                    <div class="experience-date">2022年3月 - 至今</div>
+                    <ul>
+                        <li>负责公司核心产品的前后端开发和维护</li>
+                        <li>参与系统架构设计，提升系统性能30%</li>
+                        <li>带领3人开发团队，按时交付多个重要项目</li>
+                    </ul>
+                </div>
+                
+                <div class="experience-item">
+                    <h3>全栈开发工程师 - 互联网公司</h3>
+                    <div class="experience-date">2020年6月 - 2022年2月</div>
+                    <ul>
+                        <li>开发和维护电商平台，日活用户10万+</li>
+                        <li>优化数据库查询，提升系统响应速度50%</li>
+                        <li>参与代码审查，保证代码质量</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2>教育背景</h2>
+                <div class="experience-item">
+                    <h3>计算机科学与技术 - 某某大学</h3>
+                    <div class="experience-date">2016年9月 - 2020年6月</div>
+                    <p>本科学历，主修计算机科学与技术专业，GPA: 3.8/4.0</p>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2>项目经历</h2>
+                <div class="experience-item">
+                    <h3>AI代码生成平台</h3>
+                    <div class="experience-date">2023年</div>
+                    <p>使用Python + FastAPI + Vue.js开发的AI代码生成平台，集成多种AI模型，支持多种编程语言代码生成。</p>
+                </div>
+                
+                <div class="experience-item">
+                    <h3>实时数据监控系统</h3>
+                    <div class="experience-date">2022年</div>
+                    <p>基于微服务架构的实时数据监控系统，使用Docker容器化部署，支持大规模数据处理。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>'''
+        else:
+            return f'''<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{requirement}</title>
+    <style>
+        body {{
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }}
+        
+        .container {{
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }}
+        
+        h1 {{
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }}
+        
+        .content {{
+            line-height: 1.6;
+            color: #333;
+        }}
+        
+        .highlight {{
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>{requirement}</h1>
+        <div class="content">
+            <div class="highlight">
+                <h2>✨ 本地生成的网页模板</h2>
+                <p>这是一个基础的HTML模板，包含现代化的样式设计。</p>
+            </div>
+            <p>要获得AI生成的定制化内容，请配置Anthropic API密钥。</p>
+        </div>
+    </div>
+</body>
+</html>'''
+    
+    def _generate_python_template(self, requirement):
+        """生成Python模板"""
+        if "计算" in requirement:
+            return '''def calculate(a, b, operation="add"):
+    """
+    计算器函数
+    
+    Args:
+        a: 第一个数字
+        b: 第二个数字
+        operation: 操作类型 ("add", "subtract", "multiply", "divide")
+    
+    Returns:
+        计算结果
+    """
+    if operation == "add":
+        return a + b
+    elif operation == "subtract":
+        return a - b
+    elif operation == "multiply":
+        return a * b
+    elif operation == "divide":
+        if b == 0:
+            raise ValueError("除数不能为零")
+        return a / b
+    else:
+        raise ValueError("不支持的操作类型")
+
+# 使用示例
+if __name__ == "__main__":
+    print(f"5 + 3 = {calculate(5, 3, 'add')}")
+    print(f"10 - 4 = {calculate(10, 4, 'subtract')}")
+    print(f"6 * 7 = {calculate(6, 7, 'multiply')}")
+    print(f"15 / 3 = {calculate(15, 3, 'divide')}")'''
+        else:
+            return f'''def main():
+    """
+    {requirement}
+    
+    这是一个本地生成的Python模板函数。
+    """
+    print("Hello, World!")
+    print("{requirement}")
+    
+    # 在这里添加您的代码逻辑
+    pass
+
+if __name__ == "__main__":
+    main()'''
+    
+    def _generate_javascript_template(self, requirement):
+        """生成JavaScript模板"""
+        return f'''// {requirement}
+// 本地生成的JavaScript模板
+
+function main() {{
+    console.log('Hello, World!');
+    console.log('{requirement}');
+    
+    // 在这里添加您的代码逻辑
+}}
+
+// 示例函数
+function exampleFunction(param) {{
+    return `处理参数: ${{param}}`;
+}}
+
+// 调用示例
+main();
+console.log(exampleFunction('示例数据'));'''
     
     def _execute_code(self, code, language):
         """执行代码并返回结果"""

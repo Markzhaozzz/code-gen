@@ -1,16 +1,18 @@
 # Web框架
 fastapi==0.104.1
 uvicorn[standard]==0.24.0
-pydantic==2.5.0
-pydantic-settings==2.1.0
+pydantic>=2.9.0,<3.0
+pydantic-settings>=2.6.0
 
-# LangChain和AI模型
-langchain==0.1.0
-langchain-openai==0.0.2
-langchain-anthropic==0.0.1
-langchain-community==0.0.10
-openai==1.6.1
-anthropic==0.8.1
+# LangChain和AI模型 - 最新版本 v0.3
+langchain>=0.3,<0.4
+langchain-openai>=0.2,<0.3
+langchain-anthropic>=0.2,<0.3
+langchain-community>=0.3,<0.4
+langchain-core>=0.3,<0.4
+langgraph>=0.2.20,<0.3
+openai>=1.50.0
+anthropic>=0.30.0
 
 # 数据库
 sqlalchemy==2.0.23

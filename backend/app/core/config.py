@@ -55,6 +55,28 @@ class Settings(BaseSettings):
     LOG_RETENTION: str = "30 days"
     LOG_COMPRESSION: str = "zip"
     
+    # 项目生成配置
+    PROJECTS_DIR: str = "generated_projects"
+    MAX_PROJECT_SIZE_MB: int = 100  # 单个项目最大100MB
+    MAX_PROJECTS_PER_USER: int = 10  # 每用户最多10个项目
+    PROJECT_RETENTION_DAYS: int = 30  # 项目保留30天
+    
+    # 安全配置
+    ENABLE_SECURITY_CHECKS: bool = True
+    MAX_INPUT_LENGTH: int = 10000  # 最大输入长度
+    SECURITY_CACHE_TTL: int = 3600  # 安全检查缓存1小时
+    
+    # 工作流配置
+    ENABLE_PARALLEL_GENERATION: bool = True
+    MAX_CONCURRENT_PROJECTS: int = 5  # 最大并发项目生成数
+    GENERATION_TIMEOUT_MINUTES: int = 30  # 生成超时时间
+    
+    # 文件预览配置
+    PREVIEW_MAX_FILE_SIZE_KB: int = 1024  # 预览文件最大1MB
+    SUPPORTED_PREVIEW_EXTENSIONS: List[str] = [
+        ".py", ".js", ".html", ".css", ".md", ".txt", ".json", ".yml", ".yaml"
+    ]
+    
     class Config:
         env_file = ".env"
         case_sensitive = True
