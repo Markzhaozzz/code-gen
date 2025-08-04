@@ -19,9 +19,100 @@
         }
 
         .container {
-            max-width: 1200px;
-            margin: 0 auto;
+            max-width: 100%;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .main-layout {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 120px);
+        }
+
+        .left-panel {
+            flex: 1;
             padding: 20px;
+            overflow-y: auto;
+            border-right: 2px solid rgba(255,255,255,0.2);
+        }
+
+        .right-panel {
+            flex: 1;
+            padding: 0;
+            background: #f8f9fa;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .preview-header {
+            background: #2a5298;
+            color: white;
+            padding: 15px 20px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .preview-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .preview-controls button {
+            padding: 5px 10px;
+            border: 1px solid rgba(255,255,255,0.3);
+            background: rgba(255,255,255,0.1);
+            color: white;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .preview-controls button:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        .preview-content {
+            flex: 1;
+            position: relative;
+            background: white;
+        }
+
+        .preview-iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: white;
+        }
+
+        .preview-code {
+            width: 100%;
+            height: 100%;
+            padding: 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            background: #2d3748;
+            color: #e2e8f0;
+            border: none;
+            resize: none;
+            white-space: pre;
+            overflow: auto;
+        }
+
+        .preview-placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #666;
+            font-size: 18px;
+            flex-direction: column;
+            gap: 15px;
         }
 
         .header {
@@ -386,11 +477,33 @@
 
         @media (max-width: 768px) {
             .container {
+                padding: 0;
+            }
+
+            .header {
                 padding: 10px;
+                margin-bottom: 15px;
             }
 
             .header h1 {
                 font-size: 2em;
+            }
+
+            .main-layout {
+                flex-direction: column;
+                height: auto;
+            }
+
+            .left-panel {
+                flex: none;
+                border-right: none;
+                border-bottom: 2px solid rgba(255,255,255,0.2);
+                max-height: 60vh;
+            }
+
+            .right-panel {
+                flex: none;
+                height: 40vh;
             }
 
             .tabs {
@@ -413,6 +526,16 @@
             .project-actions {
                 justify-content: center;
             }
+
+            .preview-controls {
+                flex-wrap: wrap;
+                gap: 5px;
+            }
+
+            .preview-controls button {
+                padding: 4px 8px;
+                font-size: 11px;
+            }
         }
     </style>
 </head>
@@ -423,11 +546,13 @@
             <p>智能代码生成 + 项目管理 + 迭代开发</p>
         </div>
 
-        <div class="tabs">
-            <button class="tab active" onclick="switchTab('generate')">💻 生成代码</button>
-            <button class="tab" onclick="switchTab('projects')">📁 项目管理</button>
-            <button class="tab" onclick="switchTab('develop')">🔄 迭代开发</button>
-        </div>
+        <div class="main-layout">
+            <div class="left-panel">
+                <div class="tabs">
+                    <button class="tab active" onclick="switchTab('generate')">💻 生成代码</button>
+                    <button class="tab" onclick="switchTab('projects')">📁 项目管理</button>
+                    <button class="tab" onclick="switchTab('develop')">🔄 迭代开发</button>
+                </div>
 
         <!-- 代码生成标签页 -->
         <div id="generate" class="tab-content active">
@@ -527,11 +652,169 @@
 
             <div id="updateResult"></div>
         </div>
+            </div>
+
+            <div class="right-panel">
+                <div class="preview-header">
+                    <span>🖥️ 代码预览</span>
+                    <div class="preview-controls">
+                        <button onclick="switchPreviewMode('visual')" id="visualBtn">👁️ 可视化</button>
+                        <button onclick="switchPreviewMode('code')" id="codeBtn">📄 代码</button>
+                        <button onclick="refreshPreview()">🔄 刷新</button>
+                        <button onclick="openInNewTab()">🔗 新窗口</button>
+                    </div>
+                </div>
+                <div class="preview-content">
+                    <div id="previewPlaceholder" class="preview-placeholder">
+                        <div style="font-size: 3em;">🎨</div>
+                        <div>生成代码后将在此处显示预览</div>
+                        <div style="font-size: 14px; color: #999;">支持HTML/CSS实时预览</div>
+                    </div>
+                    <iframe id="previewIframe" class="preview-iframe" style="display: none;"></iframe>
+                    <textarea id="previewCode" class="preview-code" style="display: none;" readonly></textarea>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
         const API_BASE = 'http://localhost:8001';
         let currentProjects = [];
+        let currentCode = '';
+        let currentLanguage = '';
+        let previewMode = 'visual';
+
+        // 预览功能
+        function switchPreviewMode(mode) {
+            previewMode = mode;
+            const visualBtn = document.getElementById('visualBtn');
+            const codeBtn = document.getElementById('codeBtn');
+            const iframe = document.getElementById('previewIframe');
+            const codeArea = document.getElementById('previewCode');
+            const placeholder = document.getElementById('previewPlaceholder');
+
+            // 更新按钮状态
+            if (mode === 'visual') {
+                visualBtn.style.background = 'rgba(255,255,255,0.3)';
+                codeBtn.style.background = 'rgba(255,255,255,0.1)';
+            } else {
+                visualBtn.style.background = 'rgba(255,255,255,0.1)';
+                codeBtn.style.background = 'rgba(255,255,255,0.3)';
+            }
+
+            if (!currentCode) {
+                // 没有代码时显示占位符
+                placeholder.style.display = 'flex';
+                iframe.style.display = 'none';
+                codeArea.style.display = 'none';
+                return;
+            }
+
+            placeholder.style.display = 'none';
+            
+            if (mode === 'visual') {
+                iframe.style.display = 'block';
+                codeArea.style.display = 'none';
+                updateVisualPreview();
+            } else {
+                iframe.style.display = 'none';
+                codeArea.style.display = 'block';
+                updateCodePreview();
+            }
+        }
+
+        function updateVisualPreview() {
+            const iframe = document.getElementById('previewIframe');
+            
+            if (currentLanguage.toLowerCase() === 'html') {
+                // HTML代码直接预览
+                const blob = new Blob([currentCode], { type: 'text/html' });
+                const url = URL.createObjectURL(blob);
+                iframe.src = url;
+            } else if (currentLanguage.toLowerCase() === 'css') {
+                // CSS代码预览
+                const htmlContent = `
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CSS Preview</title>
+    <style>
+${currentCode}
+    </style>
+</head>
+<body>
+    <h1>CSS 样式预览</h1>
+    <p>这是一个段落，用于展示CSS样式效果。</p>
+    <div class="demo-content">
+        <button>按钮</button>
+        <input type="text" placeholder="输入框" />
+        <div>这是一个div元素</div>
+    </div>
+</body>
+</html>`;
+                const blob = new Blob([htmlContent], { type: 'text/html' });
+                const url = URL.createObjectURL(blob);
+                iframe.src = url;
+            } else {
+                // 其他语言显示代码
+                iframe.style.display = 'none';
+                document.getElementById('previewCode').style.display = 'block';
+                updateCodePreview();
+            }
+        }
+
+        function updateCodePreview() {
+            const codeArea = document.getElementById('previewCode');
+            codeArea.value = currentCode;
+        }
+
+        function refreshPreview() {
+            if (previewMode === 'visual') {
+                updateVisualPreview();
+            } else {
+                updateCodePreview();
+            }
+        }
+
+        function openInNewTab() {
+            if (!currentCode) {
+                showAlert('暂无代码可预览', 'info');
+                return;
+            }
+
+            if (currentLanguage.toLowerCase() === 'html') {
+                const newWindow = window.open();
+                newWindow.document.write(currentCode);
+                newWindow.document.close();
+            } else {
+                // 对于非HTML代码，在新窗口中以文本形式显示
+                const newWindow = window.open();
+                newWindow.document.write(`
+                    <html>
+                    <head><title>Code Preview</title></head>
+                    <body>
+                        <pre style="font-family: monospace; padding: 20px; background: #f5f5f5; overflow: auto;">${escapeHtml(currentCode)}</pre>
+                    </body>
+                    </html>
+                `);
+                newWindow.document.close();
+            }
+        }
+
+        function showPreview(code, language, explanation = '') {
+            currentCode = code;
+            currentLanguage = language;
+            
+            // 显示预览
+            switchPreviewMode(previewMode);
+            
+            // 如果有说明，显示在预览区域上方
+            if (explanation) {
+                console.log('Code explanation:', explanation);
+            }
+        }
 
         // 标签页切换
         function switchTab(tabName) {
@@ -627,6 +910,9 @@
 
                     html += '</div>';
                     resultDiv.innerHTML = html;
+
+                    // 显示预览
+                    showPreview(result.code, result.language, result.explanation);
                 }
 
             } catch (error) {
@@ -814,6 +1100,24 @@
 
         // 显示文件内容
         function showFileContent(filePath, content) {
+            // 同时在右侧预览区域显示文件内容
+            const fileExtension = filePath.split('.').pop().toLowerCase();
+            let language = 'text';
+            
+            if (fileExtension === 'html' || fileExtension === 'htm') {
+                language = 'html';
+            } else if (fileExtension === 'css') {
+                language = 'css';
+            } else if (fileExtension === 'js') {
+                language = 'javascript';
+            } else if (fileExtension === 'py') {
+                language = 'python';
+            } else if (fileExtension === 'java') {
+                language = 'java';
+            }
+            
+            showPreview(content, language, `项目文件: ${filePath}`);
+
             const modal = document.createElement('div');
             modal.style.cssText = `
                 position: fixed;
@@ -830,7 +1134,10 @@
 
             modal.innerHTML = `
                 <div style="background: white; border-radius: 10px; padding: 20px; max-width: 90vw; max-height: 80vh; overflow: hidden; display: flex; flex-direction: column;">
-                    <h3>📄 ${filePath}</h3>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                        <h3>📄 ${filePath}</h3>
+                        <button class="btn btn-info" onclick="showPreview(\`${escapeHtml(content).replace(/`/g, '\\`')}\`, '${language}', '项目文件: ${filePath}')">📺 在右侧预览</button>
+                    </div>
                     <div class="code-display" style="flex: 1; overflow-y: auto; margin: 15px 0;">${escapeHtml(content)}</div>
                     <div style="text-align: center;">
                         <button class="btn btn-secondary" onclick="this.closest('div').parentElement.remove()">关闭</button>
@@ -1015,6 +1322,9 @@
                         </div>
                     `;
 
+                    // 显示预览
+                    showPreview(result.code, language, result.explanation);
+
                     // 清空表单
                     document.getElementById('updateRequirement').value = '';
                     
@@ -1108,6 +1418,9 @@
             
             // 项目选择器变化事件
             document.getElementById('projectSelect').addEventListener('change', selectProjectForDevelop);
+            
+            // 初始化预览模式
+            switchPreviewMode('visual');
         });
     </script>
 </body>

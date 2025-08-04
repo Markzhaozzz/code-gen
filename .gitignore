@@ -55,6 +55,13 @@ logs/
 *.temp
 *.bak
 
+# 用户生成的项目文件
+generated_projects/
+
+# 测试文件
+test_*.py
+test_*.html
+
 # Node.js (如果以后添加前端)
 node_modules/
 npm-debug.log*
