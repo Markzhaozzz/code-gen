@@ -17,6 +17,12 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 import urllib.parse
 from loguru import logger
 
+# 导入项目管理器
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from simple_project_manager import project_manager
+
 # 加载环境变量
 load_dotenv()
 
@@ -84,19 +90,57 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
         
         if self.path == '/':
             response = {
-                "message": "🤖 AI Code Generator - Simple Server",
+                "message": "🤖 AI Code Generator - Simple Server with Project Management",
                 "status": "running",
                 "port": 8001,
                 "endpoints": {
                     "health": "/health",
                     "generate": "POST /api/v1/code/generate",
-                    "execute": "POST /api/v1/code/execute"
-                }
+                    "execute": "POST /api/v1/code/execute",
+                    "projects": {
+                        "list": "GET /api/v1/projects",
+                        "detail": "GET /api/v1/projects/{id}",
+                        "files": "GET /api/v1/projects/{id}/files/{path}",
+                        "update": "POST /api/v1/projects/{id}/update",
+                        "download": "GET /api/v1/projects/{id}/download",
+                        "delete": "DELETE /api/v1/projects/{id}"
+                    }
+                },
+                "features": [
+                    "AI代码生成 (支持Claude AI)",
+                    "本地模式代码生成",
+                    "自动项目保存",
+                    "项目管理和版本控制",
+                    "基于现有项目迭代开发",
+                    "项目文件查看和下载",
+                    "多语言支持 (HTML/CSS, Python, JavaScript等)"
+                ]
             }
             logger.info(f"🏠 返回主页信息给 {client_ip}")
         elif self.path == '/health':
             response = {"status": "healthy", "server": "simple"}
             logger.info(f"🏥 健康检查请求来自 {client_ip}")
+        elif self.path == '/api/v1/projects':
+            # 获取项目列表
+            response = self._handle_projects_list()
+            logger.info(f"📋 项目列表请求来自 {client_ip}")
+        elif self.path.startswith('/api/v1/projects/') and '/files/' not in self.path and '/download' not in self.path:
+            # 获取项目详情
+            project_id = self.path.split('/')[-1]
+            response = self._handle_project_detail(project_id)
+            logger.info(f"🔍 项目详情请求: {project_id} from {client_ip}")
+        elif self.path.startswith('/api/v1/projects/') and '/files/' in self.path:
+            # 获取项目文件
+            path_parts = self.path.split('/')
+            project_id = path_parts[4]
+            file_path = '/'.join(path_parts[6:])  # api/v1/projects/{id}/files/{file_path}
+            response = self._handle_project_file(project_id, file_path)
+            logger.info(f"📄 项目文件请求: {project_id}/{file_path} from {client_ip}")
+        elif self.path.startswith('/api/v1/projects/') and self.path.endswith('/download'):
+            # 下载项目
+            project_id = self.path.split('/')[-2]
+            self._handle_project_download(project_id, client_ip)
+            return  # 下载请求直接返回，不需要JSON响应
         else:
             response = {"error": "Not found"}
             logger.warning(f"❌ 404 路径不存在: {self.path} from {client_ip}")
@@ -183,6 +227,63 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
                 logger.error(f"💥 代码执行异常: {str(e)} from {client_ip}")
                 self._send_error(500, f"Server error: {str(e)}")
         
+        elif self.path.startswith('/api/v1/projects/') and self.path.endswith('/update'):
+            # 更新项目
+            project_id = self.path.split('/')[-2]
+            logger.info(f"🔄 项目更新请求: {project_id} from {client_ip}")
+            try:
+                # 读取请求数据
+                content_length = int(self.headers['Content-Length'])
+                post_data = self.rfile.read(content_length)
+                request_data = json.loads(post_data.decode('utf-8'))
+                
+                requirement = request_data.get('requirement', '')
+                language = request_data.get('language', 'html')
+                
+                logger.info(f"📝 项目更新参数: project_id={project_id}, language={language}")
+                
+                if not requirement:
+                    logger.warning(f"❌ 缺少必需参数 requirement from {client_ip}")
+                    self._send_error(400, "Requirement is required")
+                    return
+                
+                # 生成新代码并更新项目
+                logger.info(f"🤖 开始为项目 {project_id} 生成更新代码")
+                code_result = self._generate_code_for_project_update(requirement, language)
+                
+                if "error" in code_result:
+                    logger.error(f"❌ 代码生成失败: {code_result['error']}")
+                    result = code_result
+                else:
+                    # 更新项目
+                    update_result = self._update_existing_project(project_id, requirement, language, code_result['code'])
+                    
+                    if update_result.get("success"):
+                        logger.info(f"✅ 项目更新成功: {project_id}")
+                        result = {
+                            "success": True,
+                            "project_id": project_id,
+                            "version": update_result["version"],
+                            "code": code_result['code'],
+                            "explanation": code_result.get('explanation', ''),
+                            "files_updated": update_result["files_updated"],
+                            "server": "simple-python-server"
+                        }
+                    else:
+                        logger.error(f"❌ 项目更新失败: {update_result.get('error')}")
+                        result = {"error": f"❌ Project update failed: {update_result.get('error')}"}
+                
+                self.send_response(200)
+                self.send_header('Content-type', 'application/json')
+                self._set_cors_headers()
+                self.end_headers()
+                
+                self.wfile.write(json.dumps(result, ensure_ascii=False).encode('utf-8'))
+                
+            except Exception as e:
+                logger.error(f"💥 项目更新异常: {str(e)} from {client_ip}")
+                self._send_error(500, f"Server error: {str(e)}")
+        
         else:
             logger.warning(f"❌ POST 404 路径不存在: {self.path} from {client_ip}")
             self._send_error(404, "Not found")
@@ -190,8 +291,41 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
     def _set_cors_headers(self):
         """设置CORS头部"""
         self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+    
+    def do_DELETE(self):
+        """处理DELETE请求"""
+        client_ip = self.client_address[0]
+        
+        if self.path.startswith('/api/v1/projects/'):
+            # 删除项目
+            project_id = self.path.split('/')[-1]
+            logger.info(f"🗑️ 项目删除请求: {project_id} from {client_ip}")
+            
+            try:
+                success = project_manager.delete_project(project_id)
+                
+                if success:
+                    response = {"success": True, "message": f"项目 {project_id} 删除成功"}
+                    logger.info(f"✅ 项目删除成功: {project_id}")
+                else:
+                    response = {"success": False, "error": "项目不存在或删除失败"}
+                    logger.warning(f"❌ 项目删除失败: {project_id}")
+                
+                self.send_response(200)
+                self.send_header('Content-type', 'application/json')
+                self._set_cors_headers()
+                self.end_headers()
+                
+                self.wfile.write(json.dumps(response, ensure_ascii=False).encode('utf-8'))
+                
+            except Exception as e:
+                logger.error(f"💥 项目删除异常: {str(e)} from {client_ip}")
+                self._send_error(500, f"Server error: {str(e)}")
+        else:
+            logger.warning(f"❌ DELETE 404 路径不存在: {self.path} from {client_ip}")
+            self._send_error(404, "Not found")
     
     def _send_error(self, code, message):
         """发送错误响应"""
@@ -286,7 +420,10 @@ EXPLANATION:
             total_time = time.time() - start_time
             logger.info(f"🎉 代码生成完成，总耗时: {total_time:.2f}秒")
             
-            return {
+            # 自动保存为项目
+            project_result = self._save_as_project(requirement, language, code, "ai_generated")
+            
+            result = {
                 "code": code,
                 "explanation": explanation,
                 "language": language,
@@ -294,13 +431,31 @@ EXPLANATION:
                 "generation_time": total_time
             }
             
+            # 添加项目信息
+            if project_result.get("success"):
+                result.update({
+                    "project_saved": True,
+                    "project_id": project_result["project_id"],
+                    "project_name": project_result["project_name"],
+                    "project_files": project_result["files_created"]
+                })
+                logger.info(f"📁 代码已自动保存为项目: {project_result['project_name']}")
+            else:
+                result["project_saved"] = False
+                result["project_error"] = project_result.get("error", "未知错误")
+            
+            return result
+            
         except ImportError as e:
             logger.error(f"❌ Anthropic 库导入失败: {str(e)}")
             return {"error": "❌ Anthropic library not installed. Run: pip install anthropic"}
         except Exception as e:
             logger.error(f"❌ 代码生成异常: {str(e)}")
-            if "Connection" in str(e) or "network" in str(e).lower():
-                logger.warning("🏠 API连接失败，切换到本地模式")
+            error_str = str(e).lower()
+            if ("connection" in error_str or "network" in error_str or 
+                "forbidden" in error_str or "403" in error_str or
+                "authentication" in error_str or "unauthorized" in error_str):
+                logger.warning("🏠 API访问失败，切换到本地模式")
                 return self._generate_code_local(requirement, language)
             return {"error": f"❌ Generation failed: {str(e)}"}
     
@@ -328,7 +483,10 @@ EXPLANATION:
             total_time = time.time() - start_time
             logger.info(f"✅ 本地模式代码生成完成，耗时: {total_time:.2f}秒")
             
-            return {
+            # 自动保存为项目
+            project_result = self._save_as_project(requirement, language, code, "local_generated")
+            
+            result = {
                 "code": code,
                 "explanation": explanation + "\n\n💡 提示：这是本地生成的模板。要使用AI生成功能，请配置有效的ANTHROPIC_API_KEY。",
                 "language": language,
@@ -336,6 +494,21 @@ EXPLANATION:
                 "generation_time": total_time,
                 "local_mode": True
             }
+            
+            # 添加项目信息
+            if project_result.get("success"):
+                result.update({
+                    "project_saved": True,
+                    "project_id": project_result["project_id"],
+                    "project_name": project_result["project_name"],
+                    "project_files": project_result["files_created"]
+                })
+                logger.info(f"📁 本地代码已自动保存为项目: {project_result['project_name']}")
+            else:
+                result["project_saved"] = False
+                result["project_error"] = project_result.get("error", "未知错误")
+            
+            return result
         except Exception as e:
             logger.error(f"❌ 本地模式生成失败: {str(e)}")
             return {"error": f"❌ Local generation failed: {str(e)}"}
@@ -694,6 +867,216 @@ function exampleFunction(param) {{
 // 调用示例
 main();
 console.log(exampleFunction('示例数据'));'''
+    
+    def _save_as_project(self, requirement: str, language: str, code: str, project_type: str = "generated") -> dict:
+        """保存代码为项目"""
+        try:
+            # 生成项目名称
+            project_name = self._generate_project_name(requirement, language, project_type)
+            
+            # 使用项目管理器创建项目
+            result = project_manager.create_project(
+                requirement=requirement,
+                language=language,
+                code=code,
+                project_name=project_name
+            )
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"❌ 保存项目失败: {str(e)}")
+            return {"success": False, "error": str(e)}
+    
+    def _generate_project_name(self, requirement: str, language: str, project_type: str) -> str:
+        """生成项目名称"""
+        import re
+        from datetime import datetime
+        
+        # 从需求中提取关键词
+        words = re.findall(r'\w+', requirement.lower())
+        keywords = [word for word in words if len(word) > 2 and word not in ['创建', '制作', '生成', '一个', '的', '是', '有', '和', '或', '但是']]
+        
+        if keywords:
+            base_name = "_".join(keywords[:3])  # 取前3个关键词
+        else:
+            base_name = "project"
+        
+        # 添加语言和时间戳
+        timestamp = datetime.now().strftime("%m%d_%H%M")
+        return f"{base_name}_{language}_{timestamp}"
+    
+    def _update_existing_project(self, project_id: str, requirement: str, language: str, code: str) -> dict:
+        """更新现有项目"""
+        try:
+            result = project_manager.update_project(
+                project_id=project_id,
+                requirement=requirement,
+                code=code,
+                language=language
+            )
+            return result
+            
+        except Exception as e:
+            logger.error(f"❌ 更新项目失败: {str(e)}")
+            return {"success": False, "error": str(e)}
+    
+    def _handle_projects_list(self) -> dict:
+        """处理项目列表请求"""
+        try:
+            projects = project_manager.list_projects()
+            return {
+                "success": True,
+                "projects": projects,
+                "total": len(projects)
+            }
+        except Exception as e:
+            logger.error(f"❌ 获取项目列表失败: {str(e)}")
+            return {"success": False, "error": str(e)}
+    
+    def _handle_project_detail(self, project_id: str) -> dict:
+        """处理项目详情请求"""
+        try:
+            project = project_manager.get_project(project_id)
+            if project:
+                return {
+                    "success": True,
+                    "project": project
+                }
+            else:
+                return {"success": False, "error": "项目不存在"}
+        except Exception as e:
+            logger.error(f"❌ 获取项目详情失败: {str(e)}")
+            return {"success": False, "error": str(e)}
+    
+    def _handle_project_file(self, project_id: str, file_path: str) -> dict:
+        """处理项目文件请求"""
+        try:
+            content = project_manager.get_project_file(project_id, file_path)
+            if content is not None:
+                return {
+                    "success": True,
+                    "file_path": file_path,
+                    "content": content,
+                    "project_id": project_id
+                }
+            else:
+                return {"success": False, "error": "文件不存在"}
+        except Exception as e:
+            logger.error(f"❌ 获取项目文件失败: {str(e)}")
+            return {"success": False, "error": str(e)}
+    
+    def _handle_project_download(self, project_id: str, client_ip: str):
+        """处理项目下载请求"""
+        try:
+            zip_path = project_manager.create_project_zip(project_id)
+            
+            if zip_path and os.path.exists(zip_path):
+                # 设置响应头
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/zip')
+                self.send_header('Content-Disposition', f'attachment; filename="project_{project_id}.zip"')
+                self._set_cors_headers()
+                self.end_headers()
+                
+                # 发送文件内容
+                with open(zip_path, 'rb') as f:
+                    while True:
+                        chunk = f.read(8192)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                
+                # 清理临时文件
+                try:
+                    os.remove(zip_path)
+                except:
+                    pass
+                
+                logger.info(f"📦 项目下载完成: {project_id} to {client_ip}")
+            else:
+                self._send_error(404, "项目不存在或ZIP创建失败")
+                
+        except Exception as e:
+            logger.error(f"❌ 项目下载失败: {str(e)}")
+            self._send_error(500, f"Server error: {str(e)}")
+    
+    def _generate_code_for_project_update(self, requirement: str, language: str) -> dict:
+        """为项目更新生成代码"""
+        # 重用现有的代码生成逻辑
+        if os.getenv('ANTHROPIC_API_KEY') and os.getenv('ANTHROPIC_API_KEY') != "your-anthropic-api-key-here":
+            # 尝试使用AI生成
+            try:
+                import anthropic
+                client = anthropic.Anthropic(api_key=os.getenv('ANTHROPIC_API_KEY'))
+                
+                prompt = f"""Generate clean, executable {language} code for the following requirement:
+{requirement}
+
+IMPORTANT INSTRUCTIONS:
+1. Generate ONLY working, executable code
+2. Do NOT include any markdown formatting (no ```, no code blocks)
+3. Use proper indentation with spaces (4 spaces per level)
+4. Make sure the code is syntactically correct and can run directly
+5. Keep it simple and focused on the requirement
+
+Format your response as:
+CODE:
+[clean executable code here - no markdown formatting]
+
+EXPLANATION:
+[brief explanation here]"""
+                
+                response = client.messages.create(
+                    model="claude-sonnet-4-20250514",
+                    max_tokens=2000,
+                    messages=[{"role": "user", "content": prompt}]
+                )
+                
+                response_text = response.content[0].text
+                
+                # 解析响应
+                if "CODE:" in response_text and "EXPLANATION:" in response_text:
+                    parts = response_text.split("EXPLANATION:")
+                    code = parts[0].replace("CODE:", "").strip()
+                    explanation = parts[1].strip()
+                else:
+                    code = response_text.strip()
+                    explanation = f"Generated {language} code"
+                
+                return {
+                    "code": code,
+                    "explanation": explanation,
+                    "language": language
+                }
+                
+            except Exception as e:
+                logger.warning(f"⚠️ AI生成失败，切换到本地模式: {e}")
+                # 继续使用本地模式
+        
+        # 使用本地模式生成
+        return self._generate_code_local_simple(requirement, language)
+    
+    def _generate_code_local_simple(self, requirement: str, language: str) -> dict:
+        """简化的本地代码生成（用于项目更新）"""
+        if language.lower() == 'html':
+            code = self._generate_html_template(requirement)
+            explanation = "本地模式生成的HTML模板，包含基础结构和样式。"
+        elif language.lower() == 'python':
+            code = self._generate_python_template(requirement)
+            explanation = "本地模式生成的Python模板，包含基础函数结构。"
+        elif language.lower() == 'javascript':
+            code = self._generate_javascript_template(requirement)
+            explanation = "本地模式生成的JavaScript模板，包含基础功能。"
+        else:
+            code = f"# {requirement}\n# 本地模式生成的 {language} 代码模板\n\n"
+            explanation = f"本地模式生成的{language}代码模板。"
+        
+        return {
+            "code": code,
+            "explanation": explanation,
+            "language": language
+        }
     
     def _execute_code(self, code, language):
         """执行代码并返回结果"""

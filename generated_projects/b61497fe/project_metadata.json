@@ -1,0 +1,14 @@
+{
+  "project_id": "b61497fe",
+  "project_name": "制作一个美观的个人简历网页_包含姓名_工作经历_html_0804_0824",
+  "requirement": "制作一个美观的个人简历网页，包含姓名、技能、工作经历、教育背景和联系方式等信息，使用现代化的CSS样式设计",
+  "language": "html",
+  "created_at": "2025-08-04T08:24:15.836510",
+  "updated_at": "2025-08-04T08:24:15.836533",
+  "version": 1,
+  "files": [
+    "index.html",
+    "style.css"
+  ],
+  "status": "active"
+}

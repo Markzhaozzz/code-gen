@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI代码生成器 - 项目管理版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .tabs {
+            display: flex;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px 10px 0 0;
+            overflow: hidden;
+            margin-bottom: 0;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 15px 20px;
+            background: rgba(255,255,255,0.1);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            border-right: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .tab:last-child {
+            border-right: none;
+        }
+
+        .tab.active {
+            background: white;
+            color: #2a5298;
+            font-weight: bold;
+        }
+
+        .tab:hover:not(.active) {
+            background: rgba(255,255,255,0.2);
+        }
+
+        .tab-content {
+            display: none;
+            background: white;
+            border-radius: 0 0 15px 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #2a5298;
+            box-shadow: 0 0 0 3px rgba(42, 82, 152, 0.1);
+        }
+
+        .form-group textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-info {
+            background: #17a2b8;
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .result-area {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 5px solid #2a5298;
+        }
+
+        .result-area h3 {
+            margin-bottom: 15px;
+            color: #2a5298;
+        }
+
+        .code-display {
+            background: #2d3748;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            white-space: pre-wrap;
+            overflow-x: auto;
+            max-height: 400px;
+        }
+
+        .project-info {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+
+        .project-info h4 {
+            margin-bottom: 10px;
+        }
+
+        .project-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .project-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            border-left: 5px solid #2a5298;
+        }
+
+        .project-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+
+        .project-card h3 {
+            color: #2a5298;
+            margin-bottom: 10px;
+            font-size: 1.3em;
+        }
+
+        .project-card .project-meta {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 15px;
+        }
+
+        .project-card .project-description {
+            color: #555;
+            margin-bottom: 15px;
+            line-height: 1.5;
+            max-height: 60px;
+            overflow: hidden;
+        }
+
+        .project-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .project-actions .btn {
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+
+        .project-detail {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .file-list {
+            list-style: none;
+            margin-top: 15px;
+        }
+
+        .file-list li {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: between;
+            align-items: center;
+        }
+
+        .file-list li:hover {
+            background: #f8f9fa;
+        }
+
+        .file-icon {
+            margin-right: 10px;
+            font-size: 1.2em;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .loading::after {
+            content: '';
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #2a5298;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .status-active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .quick-templates {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .template-btn {
+            padding: 15px;
+            border: 2px dashed #ddd;
+            border-radius: 8px;
+            background: transparent;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .template-btn:hover {
+            border-color: #2a5298;
+            background: rgba(42, 82, 152, 0.05);
+        }
+
+        .update-form {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+
+            .header h1 {
+                font-size: 2em;
+            }
+
+            .tabs {
+                flex-direction: column;
+            }
+
+            .tab {
+                border-right: none;
+                border-bottom: 1px solid rgba(255,255,255,0.2);
+            }
+
+            .tab:last-child {
+                border-bottom: none;
+            }
+
+            .project-list {
+                grid-template-columns: 1fr;
+            }
+
+            .project-actions {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 AI代码生成器</h1>
+            <p>智能代码生成 + 项目管理 + 迭代开发</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('generate')">💻 生成代码</button>
+            <button class="tab" onclick="switchTab('projects')">📁 项目管理</button>
+            <button class="tab" onclick="switchTab('develop')">🔄 迭代开发</button>
+        </div>
+
+        <!-- 代码生成标签页 -->
+        <div id="generate" class="tab-content active">
+            <h2>🚀 AI代码生成</h2>
+            
+            <div class="quick-templates">
+                <button class="template-btn" onclick="setTemplate('个人简历网页')">
+                    <div>📄</div>
+                    <div>个人简历</div>
+                </button>
+                <button class="template-btn" onclick="setTemplate('计算器应用')">
+                    <div>🧮</div>
+                    <div>计算器</div>
+                </button>
+                <button class="template-btn" onclick="setTemplate('待办事项列表')">
+                    <div>📝</div>
+                    <div>待办列表</div>
+                </button>
+                <button class="template-btn" onclick="setTemplate('天气查询应用')">
+                    <div>🌤️</div>
+                    <div>天气应用</div>
+                </button>
+            </div>
+
+            <div class="form-group">
+                <label for="requirement">💡 代码需求描述</label>
+                <textarea id="requirement" placeholder="请详细描述您想要生成的代码功能和需求，例如：制作一个美观的个人简历网页，包含姓名、技能、经历等信息"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="language">🔧 编程语言</label>
+                <select id="language">
+                    <option value="html">HTML/CSS</option>
+                    <option value="python">Python</option>
+                    <option value="javascript">JavaScript</option>
+                    <option value="java">Java</option>
+                    <option value="cpp">C++</option>
+                    <option value="php">PHP</option>
+                    <option value="go">Go</option>
+                    <option value="rust">Rust</option>
+                </select>
+            </div>
+
+            <button class="btn btn-primary" onclick="generateCode()">✨ 生成代码</button>
+            <button class="btn btn-secondary" onclick="clearForm()">🗑️ 清空</button>
+
+            <div id="generateResult"></div>
+        </div>
+
+        <!-- 项目管理标签页 -->
+        <div id="projects" class="tab-content">
+            <h2>📁 项目管理</h2>
+            <button class="btn btn-info" onclick="loadProjects()">🔄 刷新项目列表</button>
+            
+            <div id="projectsList">
+                <div class="loading">正在加载项目列表...</div>
+            </div>
+        </div>
+
+        <!-- 迭代开发标签页 -->
+        <div id="develop" class="tab-content">
+            <h2>🔄 迭代开发</h2>
+            <p>选择一个现有项目，在其基础上继续开发和完善功能。</p>
+            
+            <div class="form-group">
+                <label for="projectSelect">📁 选择项目</label>
+                <select id="projectSelect">
+                    <option value="">请先加载项目列表</option>
+                </select>
+                <button class="btn btn-info" onclick="loadProjectsForDevelop()" style="margin-top: 10px;">🔄 加载项目</button>
+            </div>
+
+            <div id="selectedProjectInfo"></div>
+
+            <div class="update-form" id="updateForm" style="display: none;">
+                <div class="form-group">
+                    <label for="updateRequirement">📝 新的需求或改进</label>
+                    <textarea id="updateRequirement" placeholder="请描述您想要添加的新功能或改进，例如：为简历页面添加联系表单，或者修改样式使其更加现代化"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="updateLanguage">🔧 编程语言</label>
+                    <select id="updateLanguage">
+                        <option value="html">HTML/CSS</option>
+                        <option value="python">Python</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="java">Java</option>
+                        <option value="cpp">C++</option>
+                        <option value="php">PHP</option>
+                        <option value="go">Go</option>
+                        <option value="rust">Rust</option>
+                    </select>
+                </div>
+
+                <button class="btn btn-primary" onclick="updateProject()">🚀 更新项目</button>
+            </div>
+
+            <div id="updateResult"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8001';
+        let currentProjects = [];
+
+        // 标签页切换
+        function switchTab(tabName) {
+            // 隐藏所有标签页内容
+            const contents = document.querySelectorAll('.tab-content');
+            contents.forEach(content => content.classList.remove('active'));
+
+            // 移除所有标签的active类
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(tab => tab.classList.remove('active'));
+
+            // 显示选中的标签页内容
+            document.getElementById(tabName).classList.add('active');
+
+            // 激活对应的标签
+            event.target.classList.add('active');
+
+            // 根据标签页加载相应数据
+            if (tabName === 'projects') {
+                loadProjects();
+            } else if (tabName === 'develop') {
+                loadProjectsForDevelop();
+            }
+        }
+
+        // 设置模板
+        function setTemplate(template) {
+            const templates = {
+                '个人简历网页': '制作一个美观的个人简历网页，包含姓名、技能、工作经历、教育背景和联系方式等信息，使用现代化的CSS样式设计',
+                '计算器应用': '创建一个功能完整的计算器应用，支持基本的数学运算（加减乘除），有清除和回退功能，界面美观易用',
+                '待办事项列表': '制作一个待办事项管理应用，可以添加、删除、标记完成任务，支持任务分类和优先级设置',
+                '天气查询应用': '开发一个天气查询应用，可以输入城市名获取天气信息，显示温度、湿度、天气状况等，界面友好'
+            };
+            
+            document.getElementById('requirement').value = templates[template] || template;
+        }
+
+        // 生成代码
+        async function generateCode() {
+            const requirement = document.getElementById('requirement').value.trim();
+            const language = document.getElementById('language').value;
+
+            if (!requirement) {
+                showAlert('请输入代码需求描述', 'error');
+                return;
+            }
+
+            const resultDiv = document.getElementById('generateResult');
+            resultDiv.innerHTML = '<div class="loading">正在生成代码，请稍候...</div>';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/code/generate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        requirement: requirement,
+                        language: language
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.error) {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-error">
+                            <strong>❌ 错误：</strong>${result.error}
+                        </div>
+                    `;
+                } else {
+                    let html = `
+                        <div class="result-area">
+                            <h3>✅ 代码生成成功</h3>
+                            <div class="code-display">${escapeHtml(result.code)}</div>
+                            <p><strong>说明：</strong>${result.explanation}</p>
+                    `;
+
+                    if (result.project_saved) {
+                        html += `
+                            <div class="project-info">
+                                <h4>📁 项目已自动保存</h4>
+                                <p><strong>项目名称：</strong>${result.project_name}</p>
+                                <p><strong>项目ID：</strong>${result.project_id}</p>
+                                <p><strong>文件数量：</strong>${result.project_files.length} 个</p>
+                                <div style="margin-top: 10px;">
+                                    <button class="btn btn-success" onclick="viewProject('${result.project_id}')">📂 查看项目</button>
+                                    <button class="btn btn-info" onclick="downloadProject('${result.project_id}')">📥 下载项目</button>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    html += '</div>';
+                    resultDiv.innerHTML = html;
+                }
+
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="alert alert-error">
+                        <strong>❌ 网络错误：</strong>${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        // 加载项目列表
+        async function loadProjects() {
+            const projectsDiv = document.getElementById('projectsList');
+            projectsDiv.innerHTML = '<div class="loading">正在加载项目列表...</div>';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/projects`);
+                const result = await response.json();
+
+                if (result.success && result.projects) {
+                    currentProjects = result.projects;
+                    displayProjects(result.projects);
+                } else {
+                    projectsDiv.innerHTML = `
+                        <div class="alert alert-error">
+                            加载项目列表失败：${result.error || '未知错误'}
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                projectsDiv.innerHTML = `
+                    <div class="alert alert-error">
+                        网络错误：${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        // 显示项目列表
+        function displayProjects(projects) {
+            const projectsDiv = document.getElementById('projectsList');
+
+            if (projects.length === 0) {
+                projectsDiv.innerHTML = `
+                    <div class="alert alert-info">
+                        暂无项目。开始生成代码后，项目将自动保存在这里。
+                    </div>
+                `;
+                return;
+            }
+
+            let html = `<div class="project-list">`;
+
+            projects.forEach(project => {
+                const createdDate = new Date(project.created_at).toLocaleString('zh-CN');
+                const updatedDate = new Date(project.updated_at).toLocaleString('zh-CN');
+                
+                html += `
+                    <div class="project-card">
+                        <h3>${project.project_name}</h3>
+                        <div class="project-meta">
+                            <span class="status-badge status-active">${project.language}</span>
+                            <span style="margin-left: 10px;">版本 ${project.version || 1}</span>
+                        </div>
+                        <div class="project-description">${project.requirement}</div>
+                        <div class="project-meta">
+                            <div>📅 创建：${createdDate}</div>
+                            <div>🔄 更新：${updatedDate}</div>
+                            <div>📁 ${project.file_count || 0} 个文件</div>
+                        </div>
+                        <div class="project-actions">
+                            <button class="btn btn-info" onclick="viewProject('${project.project_id}')">👁️ 查看</button>
+                            <button class="btn btn-success" onclick="downloadProject('${project.project_id}')">📥 下载</button>
+                            <button class="btn btn-primary" onclick="continueProject('${project.project_id}')">🔄 继续开发</button>
+                            <button class="btn btn-danger" onclick="deleteProject('${project.project_id}', '${project.project_name}')">🗑️ 删除</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += '</div>';
+            projectsDiv.innerHTML = html;
+        }
+
+        // 查看项目详情
+        async function viewProject(projectId) {
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/projects/${projectId}`);
+                const result = await response.json();
+
+                if (result.success && result.project) {
+                    showProjectDetail(result.project);
+                } else {
+                    showAlert('获取项目详情失败：' + (result.error || '未知错误'), 'error');
+                }
+
+            } catch (error) {
+                showAlert('网络错误：' + error.message, 'error');
+            }
+        }
+
+        // 显示项目详情
+        function showProjectDetail(project) {
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 1000;
+            `;
+
+            let filesHtml = '';
+            if (project.files_list) {
+                filesHtml = '<h4>📁 项目文件</h4><ul class="file-list">';
+                project.files_list.forEach(file => {
+                    const icon = getFileIcon(file.type);
+                    filesHtml += `
+                        <li>
+                            <div>
+                                <span class="file-icon">${icon}</span>
+                                <strong>${file.name}</strong>
+                                <span style="color: #666; margin-left: 10px;">(${formatFileSize(file.size)})</span>
+                            </div>
+                            <button class="btn btn-info" onclick="viewFile('${project.project_id}', '${file.path}')" style="padding: 5px 10px; font-size: 12px;">查看</button>
+                        </li>
+                    `;
+                });
+                filesHtml += '</ul>';
+            }
+
+            modal.innerHTML = `
+                <div class="project-detail" style="max-width: 800px; max-height: 80vh; overflow-y: auto;">
+                    <h2>${project.project_name}</h2>
+                    <div class="project-meta" style="margin-bottom: 20px;">
+                        <span class="status-badge status-active">${project.language}</span>
+                        <span style="margin-left: 10px;">版本 ${project.version || 1}</span>
+                        <span style="margin-left: 10px;">📁 ${project.total_files || 0} 个文件</span>
+                    </div>
+                    <p><strong>需求描述：</strong>${project.requirement}</p>
+                    <p><strong>创建时间：</strong>${new Date(project.created_at).toLocaleString('zh-CN')}</p>
+                    <p><strong>更新时间：</strong>${new Date(project.updated_at).toLocaleString('zh-CN')}</p>
+                    ${filesHtml}
+                    <div style="margin-top: 20px; text-align: center;">
+                        <button class="btn btn-success" onclick="downloadProject('${project.project_id}')">📥 下载项目</button>
+                        <button class="btn btn-primary" onclick="continueProject('${project.project_id}')">🔄 继续开发</button>
+                        <button class="btn btn-secondary" onclick="this.closest('.project-detail').parentElement.remove()">关闭</button>
+                    </div>
+                </div>
+            `;
+
+            document.body.appendChild(modal);
+
+            // 点击背景关闭
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.remove();
+                }
+            });
+        }
+
+        // 查看文件内容
+        async function viewFile(projectId, filePath) {
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/projects/${projectId}/files/${filePath}`);
+                const result = await response.json();
+
+                if (result.success) {
+                    showFileContent(result.file_path, result.content);
+                } else {
+                    showAlert('获取文件内容失败：' + (result.error || '未知错误'), 'error');
+                }
+
+            } catch (error) {
+                showAlert('网络错误：' + error.message, 'error');
+            }
+        }
+
+        // 显示文件内容
+        function showFileContent(filePath, content) {
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 1001;
+            `;
+
+            modal.innerHTML = `
+                <div style="background: white; border-radius: 10px; padding: 20px; max-width: 90vw; max-height: 80vh; overflow: hidden; display: flex; flex-direction: column;">
+                    <h3>📄 ${filePath}</h3>
+                    <div class="code-display" style="flex: 1; overflow-y: auto; margin: 15px 0;">${escapeHtml(content)}</div>
+                    <div style="text-align: center;">
+                        <button class="btn btn-secondary" onclick="this.closest('div').parentElement.remove()">关闭</button>
+                    </div>
+                </div>
+            `;
+
+            document.body.appendChild(modal);
+
+            // 点击背景关闭
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.remove();
+                }
+            });
+        }
+
+        // 下载项目
+        function downloadProject(projectId) {
+            window.open(`${API_BASE}/api/v1/projects/${projectId}/download`, '_blank');
+        }
+
+        // 继续开发项目
+        function continueProject(projectId) {
+            // 切换到迭代开发标签页
+            switchTab('develop');
+            
+            // 加载项目列表并选择指定项目
+            loadProjectsForDevelop().then(() => {
+                const select = document.getElementById('projectSelect');
+                select.value = projectId;
+                selectProjectForDevelop();
+            });
+        }
+
+        // 删除项目
+        async function deleteProject(projectId, projectName) {
+            if (!confirm(`确定要删除项目 "${projectName}" 吗？此操作不可撤销。`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/projects/${projectId}`, {
+                    method: 'DELETE'
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('项目删除成功', 'success');
+                    loadProjects(); // 重新加载项目列表
+                } else {
+                    showAlert('删除项目失败：' + (result.error || '未知错误'), 'error');
+                }
+
+            } catch (error) {
+                showAlert('网络错误：' + error.message, 'error');
+            }
+        }
+
+        // 为迭代开发加载项目列表
+        async function loadProjectsForDevelop() {
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/projects`);
+                const result = await response.json();
+
+                if (result.success && result.projects) {
+                    const select = document.getElementById('projectSelect');
+                    select.innerHTML = '<option value="">请选择一个项目</option>';
+                    
+                    result.projects.forEach(project => {
+                        const option = document.createElement('option');
+                        option.value = project.project_id;
+                        option.textContent = `${project.project_name} (${project.language})`;
+                        select.appendChild(option);
+                    });
+
+                    currentProjects = result.projects;
+                } else {
+                    showAlert('加载项目列表失败：' + (result.error || '未知错误'), 'error');
+                }
+
+            } catch (error) {
+                showAlert('网络错误：' + error.message, 'error');
+            }
+        }
+
+        // 选择项目进行开发
+        function selectProjectForDevelop() {
+            const projectId = document.getElementById('projectSelect').value;
+            const infoDiv = document.getElementById('selectedProjectInfo');
+            const updateForm = document.getElementById('updateForm');
+
+            if (!projectId) {
+                infoDiv.innerHTML = '';
+                updateForm.style.display = 'none';
+                return;
+            }
+
+            const project = currentProjects.find(p => p.project_id === projectId);
+            if (!project) {
+                infoDiv.innerHTML = '<div class="alert alert-error">项目信息获取失败</div>';
+                updateForm.style.display = 'none';
+                return;
+            }
+
+            infoDiv.innerHTML = `
+                <div class="project-detail">
+                    <h3>📁 ${project.project_name}</h3>
+                    <p><strong>当前版本：</strong>v${project.version || 1}</p>
+                    <p><strong>编程语言：</strong>${project.language}</p>
+                    <p><strong>原始需求：</strong>${project.requirement}</p>
+                    <p><strong>最后更新：</strong>${new Date(project.updated_at).toLocaleString('zh-CN')}</p>
+                    <div style="margin-top: 15px;">
+                        <button class="btn btn-info" onclick="viewProject('${project.project_id}')">👁️ 查看详情</button>
+                        <button class="btn btn-success" onclick="downloadProject('${project.project_id}')">📥 下载当前版本</button>
+                    </div>
+                </div>
+            `;
+
+            // 设置语言选择器的默认值
+            document.getElementById('updateLanguage').value = project.language;
+            
+            updateForm.style.display = 'block';
+        }
+
+        // 更新项目
+        async function updateProject() {
+            const projectId = document.getElementById('projectSelect').value;
+            const requirement = document.getElementById('updateRequirement').value.trim();
+            const language = document.getElementById('updateLanguage').value;
+
+            if (!projectId) {
+                showAlert('请先选择一个项目', 'error');
+                return;
+            }
+
+            if (!requirement) {
+                showAlert('请输入新的需求或改进描述', 'error');
+                return;
+            }
+
+            const resultDiv = document.getElementById('updateResult');
+            resultDiv.innerHTML = '<div class="loading">正在更新项目，请稍候...</div>';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/projects/${projectId}/update`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        requirement: requirement,
+                        language: language
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.error) {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-error">
+                            <strong>❌ 错误：</strong>${result.error}
+                        </div>
+                    `;
+                } else if (result.success) {
+                    resultDiv.innerHTML = `
+                        <div class="result-area">
+                            <h3>✅ 项目更新成功</h3>
+                            <div class="project-info">
+                                <h4>📁 项目信息</h4>
+                                <p><strong>项目ID：</strong>${result.project_id}</p>
+                                <p><strong>新版本：</strong>v${result.version}</p>
+                                <p><strong>更新文件：</strong>${result.files_updated.join(', ')}</p>
+                            </div>
+                            <div class="code-display">${escapeHtml(result.code)}</div>
+                            <p><strong>说明：</strong>${result.explanation}</p>
+                            <div style="margin-top: 15px; text-align: center;">
+                                <button class="btn btn-info" onclick="viewProject('${result.project_id}')">👁️ 查看项目</button>
+                                <button class="btn btn-success" onclick="downloadProject('${result.project_id}')">📥 下载项目</button>
+                            </div>
+                        </div>
+                    `;
+
+                    // 清空表单
+                    document.getElementById('updateRequirement').value = '';
+                    
+                    // 重新加载项目信息
+                    loadProjectsForDevelop();
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-error">
+                            <strong>❌ 更新失败：</strong>未知错误
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="alert alert-error">
+                        <strong>❌ 网络错误：</strong>${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        // 清空表单
+        function clearForm() {
+            document.getElementById('requirement').value = '';
+            document.getElementById('language').value = 'html';
+            document.getElementById('generateResult').innerHTML = '';
+        }
+
+        // 显示提示信息
+        function showAlert(message, type = 'info') {
+            const alertClass = `alert-${type}`;
+            const alertHtml = `
+                <div class="alert ${alertClass}" style="position: fixed; top: 20px; right: 20px; z-index: 1000; max-width: 400px;">
+                    ${message}
+                </div>
+            `;
+            
+            const alertDiv = document.createElement('div');
+            alertDiv.innerHTML = alertHtml;
+            document.body.appendChild(alertDiv);
+
+            // 3秒后自动消失
+            setTimeout(() => {
+                alertDiv.remove();
+            }, 3000);
+        }
+
+        // HTML转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 获取文件图标
+        function getFileIcon(extension) {
+            const icons = {
+                '.html': '🌐',
+                '.css': '🎨',
+                '.js': '⚡',
+                '.py': '🐍',
+                '.java': '☕',
+                '.cpp': '⚙️',
+                '.c': '⚙️',
+                '.php': '🐘',
+                '.go': '🐹',
+                '.rs': '🦀',
+                '.md': '📝',
+                '.txt': '📄',
+                '.json': '📋',
+                '.yml': '⚙️',
+                '.yaml': '⚙️'
+            };
+            return icons[extension] || '📄';
+        }
+
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 加载项目列表
+            loadProjects();
+            
+            // 项目选择器变化事件
+            document.getElementById('projectSelect').addEventListener('change', selectProjectForDevelop);
+        });
+    </script>
+</body>
+</html>
