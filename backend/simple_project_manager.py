@@ -611,7 +611,256 @@ node main.js
             return total_size
         except:
             return 0
+    
+    def get_project_history(self, project_id: str) -> Dict[str, Any]:
+        """获取项目历史版本列表"""
+        try:
+            project_dir = self.projects_root / project_id
+            if not project_dir.exists():
+                return {"success": False, "error": "项目不存在"}
+            
+            # 读取项目元数据
+            metadata_file = project_dir / "project_metadata.json"
+            if metadata_file.exists():
+                with open(metadata_file, 'r', encoding='utf-8') as f:
+                    metadata = json.load(f)
+            else:
+                metadata = {"project_id": project_id, "version": 1}
+            
+            # 获取备份版本列表
+            backup_dir = project_dir / "backups"
+            versions = []
+            current_version = metadata.get("version", 1)
+            
+            # 添加当前版本
+            versions.append({
+                "version": current_version,
+                "type": "current",
+                "created_at": metadata.get("updated_at", metadata.get("created_at", "")),
+                "requirement": metadata.get("last_update_request", metadata.get("requirement", "")),
+                "files": metadata.get("files", []),
+                "is_current": True
+            })
+            
+            # 添加历史版本
+            if backup_dir.exists():
+                for version_dir in sorted(backup_dir.iterdir(), key=lambda x: x.name, reverse=True):
+                    if version_dir.is_dir() and version_dir.name.startswith("v"):
+                        try:
+                            version_num = int(version_dir.name[1:])  # 去掉'v'前缀
+                            
+                            # 获取版本创建时间
+                            version_time = datetime.fromtimestamp(version_dir.stat().st_mtime).isoformat()
+                            
+                            # 尝试从README获取版本信息
+                            version_requirement = ""
+                            readme_file = version_dir / "README.md"
+                            if readme_file.exists():
+                                try:
+                                    with open(readme_file, 'r', encoding='utf-8') as f:
+                                        readme_content = f.read()
+                                    # 从README中提取需求描述（简单的方式）
+                                    lines = readme_content.split('\n')
+                                    for line in lines[:10]:  # 只检查前10行
+                                        if line.strip() and not line.startswith('#') and not line.startswith('##'):
+                                            version_requirement = line.strip()
+                                            break
+                                except:
+                                    pass
+                            
+                            # 获取版本文件列表
+                            version_files = []
+                            for file_path in version_dir.iterdir():
+                                if file_path.is_file():
+                                    version_files.append(file_path.name)
+                            
+                            versions.append({
+                                "version": version_num,
+                                "type": "backup",
+                                "created_at": version_time,
+                                "requirement": version_requirement,
+                                "files": version_files,
+                                "is_current": False
+                            })
+                        except (ValueError, OSError) as e:
+                            logger.warning(f"⚠️ 处理版本目录失败: {version_dir.name}, {e}")
+                            continue
+            
+            # 按版本号降序排序
+            versions.sort(key=lambda x: x["version"], reverse=True)
+            
+            logger.info(f"📋 获取项目历史成功: {project_id}, 共 {len(versions)} 个版本")
+            
+            return {
+                "success": True,
+                "project_id": project_id,
+                "project_name": metadata.get("project_name", project_id),
+                "total_versions": len(versions),
+                "versions": versions
+            }
+            
+        except Exception as e:
+            logger.error(f"❌ 获取项目历史失败: {str(e)}")
+            return {
+                "success": False,
+                "error": str(e)
+            }
+    
+    def get_version_detail(self, project_id: str, version: int) -> Dict[str, Any]:
+        """获取特定版本的详细信息"""
+        try:
+            project_dir = self.projects_root / project_id
+            if not project_dir.exists():
+                return {"success": False, "error": "项目不存在"}
+            
+            # 读取项目元数据获取当前版本
+            metadata_file = project_dir / "project_metadata.json"
+            if metadata_file.exists():
+                with open(metadata_file, 'r', encoding='utf-8') as f:
+                    metadata = json.load(f)
+                current_version = metadata.get("version", 1)
+            else:
+                current_version = 1
+            
+            # 确定版本目录
+            if version == current_version:
+                # 当前版本
+                version_dir = project_dir
+                is_current = True
+            else:
+                # 历史版本
+                version_dir = project_dir / "backups" / f"v{version}"
+                is_current = False
+            
+            if not version_dir.exists():
+                return {"success": False, "error": f"版本 {version} 不存在"}
+            
+            # 获取版本文件列表和内容
+            files = {}
+            for file_path in version_dir.iterdir():
+                if file_path.is_file() and not file_path.name.startswith('.') and file_path.name != "backups":
+                    try:
+                        # 尝试读取文本文件内容
+                        if file_path.suffix in ['.py', '.js', '.html', '.css', '.md', '.txt', '.json']:
+                            with open(file_path, 'r', encoding='utf-8') as f:
+                                content = f.read()
+                            files[file_path.name] = {
+                                "name": file_path.name,
+                                "type": "text",
+                                "content": content,
+                                "size": len(content.encode('utf-8'))
+                            }
+                        else:
+                            files[file_path.name] = {
+                                "name": file_path.name,
+                                "type": "binary",
+                                "content": None,
+                                "size": file_path.stat().st_size
+                            }
+                    except Exception as e:
+                        logger.warning(f"⚠️ 读取文件失败: {file_path.name}, {e}")
+                        files[file_path.name] = {
+                            "name": file_path.name,
+                            "type": "error",
+                            "content": f"读取失败: {str(e)}",
+                            "size": 0
+                        }
+            
+            version_time = datetime.fromtimestamp(version_dir.stat().st_mtime).isoformat()
+            
+            return {
+                "success": True,
+                "project_id": project_id,
+                "version": version,
+                "is_current": is_current,
+                "created_at": version_time,
+                "files": files,
+                "file_count": len(files)
+            }
+            
+        except Exception as e:
+            logger.error(f"❌ 获取版本详情失败: {str(e)}")
+            return {
+                "success": False,
+                "error": str(e)
+            }
+    
+    def restore_version(self, project_id: str, version: int) -> Dict[str, Any]:
+        """恢复到指定版本"""
+        try:
+            project_dir = self.projects_root / project_id
+            if not project_dir.exists():
+                return {"success": False, "error": "项目不存在"}
+            
+            # 读取当前项目元数据
+            metadata_file = project_dir / "project_metadata.json"
+            if metadata_file.exists():
+                with open(metadata_file, 'r', encoding='utf-8') as f:
+                    metadata = json.load(f)
+            else:
+                return {"success": False, "error": "项目元数据不存在"}
+            
+            current_version = metadata.get("version", 1)
+            
+            # 不能恢复到当前版本
+            if version == current_version:
+                return {"success": False, "error": "不能恢复到当前版本"}
+            
+            # 检查目标版本是否存在
+            version_dir = project_dir / "backups" / f"v{version}"
+            if not version_dir.exists():
+                return {"success": False, "error": f"版本 {version} 不存在"}
+            
+            # 备份当前版本
+            new_version = current_version + 1
+            self._backup_version(project_dir, current_version)
+            
+            # 删除当前项目文件（除了backups目录和元数据）
+            for file_path in project_dir.iterdir():
+                if (file_path.is_file() and 
+                    file_path.name != "project_metadata.json" and 
+                    not file_path.name.startswith('.')):
+                    file_path.unlink()
+            
+            # 复制目标版本的文件到当前目录
+            files_restored = []
+            for file_path in version_dir.iterdir():
+                if file_path.is_file() and not file_path.name.startswith('.'):
+                    target_path = project_dir / file_path.name
+                    shutil.copy2(file_path, target_path)
+                    files_restored.append(file_path.name)
+            
+            # 更新元数据
+            metadata.update({
+                "version": new_version,
+                "updated_at": datetime.now().isoformat(),
+                "last_update_request": f"恢复到版本 {version}",
+                "restored_from_version": version
+            })
+            
+            with open(metadata_file, 'w', encoding='utf-8') as f:
+                json.dump(metadata, f, indent=2, ensure_ascii=False)
+            
+            # 更新README
+            self._update_readme(project_dir, f"恢复到版本 {version}", new_version)
+            
+            logger.info(f"✅ 项目版本恢复成功: {project_id} (从版本 {version} 恢复到版本 {new_version})")
+            
+            return {
+                "success": True,
+                "project_id": project_id,
+                "restored_from_version": version,
+                "new_version": new_version,
+                "files_restored": files_restored
+            }
+            
+        except Exception as e:
+            logger.error(f"❌ 版本恢复失败: {str(e)}")
+            return {
+                "success": False,
+                "error": str(e)
+            }
 
 
-# 全局项目管理器实例
-project_manager = SimpleProjectManager()
+# 全局项目管理器实例  
+project_manager = SimpleProjectManager("../generated_projects")

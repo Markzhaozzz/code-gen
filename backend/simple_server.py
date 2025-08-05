@@ -124,7 +124,19 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
             # 获取项目列表
             response = self._handle_projects_list()
             logger.info(f"📋 项目列表请求来自 {client_ip}")
-        elif self.path.startswith('/api/v1/projects/') and '/files/' not in self.path and '/download' not in self.path:
+        elif self.path.startswith('/api/v1/projects/') and '/history' in self.path:
+            # 获取项目历史记录
+            project_id = self.path.split('/')[-2]  # api/v1/projects/{id}/history
+            response = self._handle_project_history(project_id)
+            logger.info(f"📚 项目历史请求: {project_id} from {client_ip}")
+        elif self.path.startswith('/api/v1/projects/') and '/version/' in self.path:
+            # 获取特定版本详情
+            path_parts = self.path.split('/')
+            project_id = path_parts[4]
+            version = int(path_parts[6])  # api/v1/projects/{id}/version/{version}
+            response = self._handle_version_detail(project_id, version)
+            logger.info(f"📖 版本详情请求: {project_id}/v{version} from {client_ip}")
+        elif self.path.startswith('/api/v1/projects/') and '/files/' not in self.path and '/download' not in self.path and '/history' not in self.path and '/version/' not in self.path:
             # 获取项目详情
             project_id = self.path.split('/')[-1]
             response = self._handle_project_detail(project_id)
@@ -282,6 +294,44 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
                 
             except Exception as e:
                 logger.error(f"💥 项目更新异常: {str(e)} from {client_ip}")
+                self._send_error(500, f"Server error: {str(e)}")
+        
+        elif self.path.startswith('/api/v1/projects/') and '/restore' in self.path:
+            # 恢复项目版本
+            path_parts = self.path.split('/')
+            project_id = path_parts[4]  # api/v1/projects/{id}/restore
+            logger.info(f"⏪ 项目版本恢复请求: {project_id} from {client_ip}")
+            try:
+                # 读取请求数据
+                content_length = int(self.headers['Content-Length'])
+                post_data = self.rfile.read(content_length)
+                request_data = json.loads(post_data.decode('utf-8'))
+                
+                version = request_data.get('version')
+                
+                if not version:
+                    logger.warning(f"❌ 缺少必需参数 version from {client_ip}")
+                    self._send_error(400, "Version is required")
+                    return
+                
+                # 恢复版本
+                logger.info(f"🔄 开始恢复项目 {project_id} 到版本 {version}")
+                result = project_manager.restore_version(project_id, version)
+                
+                if result.get("success"):
+                    logger.info(f"✅ 版本恢复成功: {project_id} 恢复到版本 {version}")
+                else:
+                    logger.error(f"❌ 版本恢复失败: {result.get('error')}")
+                
+                self.send_response(200)
+                self.send_header('Content-type', 'application/json')
+                self._set_cors_headers()
+                self.end_headers()
+                
+                self.wfile.write(json.dumps(result, ensure_ascii=False).encode('utf-8'))
+                
+            except Exception as e:
+                logger.error(f"💥 版本恢复异常: {str(e)} from {client_ip}")
                 self._send_error(500, f"Server error: {str(e)}")
         
         else:
@@ -964,6 +1014,24 @@ console.log(exampleFunction('示例数据'));'''
                 return {"success": False, "error": "文件不存在"}
         except Exception as e:
             logger.error(f"❌ 获取项目文件失败: {str(e)}")
+            return {"success": False, "error": str(e)}
+    
+    def _handle_project_history(self, project_id: str) -> dict:
+        """处理项目历史记录请求"""
+        try:
+            history = project_manager.get_project_history(project_id)
+            return history
+        except Exception as e:
+            logger.error(f"❌ 获取项目历史失败: {str(e)}")
+            return {"success": False, "error": str(e)}
+    
+    def _handle_version_detail(self, project_id: str, version: int) -> dict:
+        """处理版本详情请求"""
+        try:
+            version_detail = project_manager.get_version_detail(project_id, version)
+            return version_detail
+        except Exception as e:
+            logger.error(f"❌ 获取版本详情失败: {str(e)}")
             return {"success": False, "error": str(e)}
     
     def _handle_project_download(self, project_id: str, client_ip: str):
