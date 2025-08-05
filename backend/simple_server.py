@@ -83,12 +83,48 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
         client_ip = self.client_address[0]
         logger.info(f"📥 GET {self.path} from {client_ip}")
         
+        # 处理HTML文件请求
+        if self.path == '/enhanced_code_generator.html' or self.path == '/':
+            try:
+                # 获取HTML文件路径（从backend目录回到根目录）
+                html_path = Path(__file__).parent.parent / 'enhanced_code_generator.html'
+                if html_path.exists():
+                    self.send_response(200)
+                    self.send_header('Content-type', 'text/html; charset=utf-8')
+                    self._set_cors_headers()
+                    self.end_headers()
+                    
+                    with open(html_path, 'r', encoding='utf-8') as f:
+                        self.wfile.write(f.read().encode('utf-8'))
+                    
+                    logger.info(f"📄 返回HTML页面给 {client_ip}")
+                    return
+                else:
+                    # HTML文件不存在，返回404
+                    self.send_response(404)
+                    self.send_header('Content-type', 'application/json')
+                    self._set_cors_headers()
+                    self.end_headers()
+                    response = {"error": "HTML file not found"}
+                    self.wfile.write(json.dumps(response, ensure_ascii=False, indent=2).encode('utf-8'))
+                    return
+            except Exception as e:
+                logger.error(f"💥 读取HTML文件异常: {e} from {client_ip}")
+                self.send_response(500)
+                self.send_header('Content-type', 'application/json')
+                self._set_cors_headers()
+                self.end_headers()
+                response = {"error": f"Failed to load HTML: {str(e)}"}
+                self.wfile.write(json.dumps(response, ensure_ascii=False, indent=2).encode('utf-8'))
+                return
+        
+        # 处理API请求
         self.send_response(200)
         self.send_header('Content-type', 'application/json')
         self._set_cors_headers()
         self.end_headers()
         
-        if self.path == '/':
+        if self.path == '/api':
             response = {
                 "message": "🤖 AI Code Generator - Simple Server with Project Management",
                 "status": "running",
