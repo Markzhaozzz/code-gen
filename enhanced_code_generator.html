@@ -950,8 +950,89 @@
         }
 
         // 预览项目
-        function previewProject(projectId) {
-            window.open(`/api/v1/projects/${projectId}/files/index.html`, '_blank');
+        async function previewProject(projectId) {
+            try {
+                // 先获取项目详情，找到合适的预览文件
+                const response = await fetch(`/api/v1/projects/${projectId}`);
+                const data = await response.json();
+                
+                if (!data.success || !data.project) {
+                    alert('获取项目信息失败');
+                    return;
+                }
+                
+                const files = data.project.files_list || [];
+                let previewFile = null;
+                
+                // 智能选择预览文件
+                // 优先级：index.html > 其他.html文件 > main.py > main.txt > 其他文件
+                const priorities = ['index.html', '.html', 'main.py', 'main.txt', '.py', '.js', '.css'];
+                
+                for (let priority of priorities) {
+                    if (priority.startsWith('.')) {
+                        // 按扩展名匹配
+                        previewFile = files.find(f => f.name.endsWith(priority));
+                    } else {
+                        // 按文件名匹配
+                        previewFile = files.find(f => f.name === priority || f.name.includes(priority));
+                    }
+                    if (previewFile) break;
+                }
+                
+                if (!previewFile && files.length > 0) {
+                    // 如果没找到合适的，选择第一个文本文件
+                    previewFile = files.find(f => f.is_text) || files[0];
+                }
+                
+                if (previewFile) {
+                    // HTML文件直接在新窗口打开
+                    if (previewFile.name.endsWith('.html')) {
+                        window.open(`/api/v1/projects/${projectId}/files/${previewFile.name}`, '_blank');
+                    } else {
+                        // 其他文件显示内容预览
+                        showFilePreview(projectId, previewFile.name, data.project.project_name);
+                    }
+                } else {
+                    alert('该项目没有可预览的文件');
+                }
+            } catch (error) {
+                console.error('预览项目失败:', error);
+                alert('预览项目失败: ' + error.message);
+            }
+        }
+        
+        // 显示文件内容预览
+        async function showFilePreview(projectId, fileName, projectName) {
+            try {
+                const response = await fetch(`/api/v1/projects/${projectId}/files/${fileName}`);
+                const text = await response.text();
+                
+                // 创建预览窗口
+                const previewWindow = window.open('', '_blank', 'width=800,height=600');
+                previewWindow.document.write(`
+                    <html>
+                    <head>
+                        <title>预览: ${fileName} - ${projectName}</title>
+                        <style>
+                            body { font-family: 'Courier New', monospace; margin: 20px; background: #f8f9fa; }
+                            .header { background: #007bff; color: white; padding: 15px; margin: -20px -20px 20px -20px; }
+                            .content { background: white; padding: 20px; border-radius: 5px; white-space: pre-wrap; }
+                        </style>
+                    </head>
+                    <body>
+                        <div class="header">
+                            <h2>📄 ${fileName}</h2>
+                            <p>项目: ${projectName}</p>
+                        </div>
+                        <div class="content">${text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                    </body>
+                    </html>
+                `);
+                previewWindow.document.close();
+            } catch (error) {
+                console.error('获取文件内容失败:', error);
+                alert('获取文件内容失败: ' + error.message);
+            }
         }
 
         // 查看项目历史
