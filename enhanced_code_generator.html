@@ -658,7 +658,8 @@
 
                 const data = await response.json();
                 
-                if (data.success) {
+                // 检查是否有项目ID（表示生成成功）
+                if (data.project_id) {
                     hideTypingIndicator();
                     
                     // 显示生成结果
@@ -670,16 +671,16 @@
                             <strong>项目名称:</strong> ${data.project_name}<br>
                             <strong>项目ID:</strong> ${data.project_id}<br>
                             <strong>语言:</strong> ${data.language}<br>
-                            <strong>文件数量:</strong> ${data.files ? data.files.length : 0}
+                            <strong>文件数量:</strong> ${data.project_files ? data.project_files.length : 0}
                         </div>
                     `;
 
-                    if (data.files && data.files.length > 0) {
+                    if (data.project_files && data.project_files.length > 0) {
                         resultHTML += '<div style="margin-bottom: 15px;"><strong>📁 生成的文件:</strong></div>';
-                        data.files.forEach(file => {
+                        data.project_files.forEach(fileName => {
                             resultHTML += `
                                 <div style="background: #f8f9fa; padding: 8px 12px; margin: 5px 0; border-radius: 5px; border-left: 3px solid #2a5298;">
-                                    📄 ${file.name} (${file.size} 字符)
+                                    📄 ${fileName}
                                 </div>
                             `;
                         });
@@ -692,7 +693,7 @@
                         id: data.project_id,
                         name: data.project_name,
                         language: data.language,
-                        files: data.files || []
+                        files: data.project_files || []
                     };
                     
                     // 延迟隐藏流式输出并添加到历史
@@ -704,7 +705,9 @@
                     }, 2000);
                     
                 } else {
-                    throw new Error(data.error || '生成失败');
+                    // 没有项目ID表示生成失败
+                    hideTypingIndicator();
+                    throw new Error(data.error || '代码生成失败');
                 }
             } catch (error) {
                 hideTypingIndicator();
