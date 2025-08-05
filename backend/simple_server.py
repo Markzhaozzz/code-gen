@@ -101,29 +101,16 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
                     return
                 else:
                     # HTML文件不存在，返回404
-                    self.send_response(404)
-                    self.send_header('Content-type', 'application/json')
-                    self._set_cors_headers()
-                    self.end_headers()
                     response = {"error": "HTML file not found"}
-                    self.wfile.write(json.dumps(response, ensure_ascii=False, indent=2).encode('utf-8'))
+                    self._send_json_response(response, 404)
                     return
             except Exception as e:
                 logger.error(f"💥 读取HTML文件异常: {e} from {client_ip}")
-                self.send_response(500)
-                self.send_header('Content-type', 'application/json')
-                self._set_cors_headers()
-                self.end_headers()
                 response = {"error": f"Failed to load HTML: {str(e)}"}
-                self.wfile.write(json.dumps(response, ensure_ascii=False, indent=2).encode('utf-8'))
+                self._send_json_response(response, 500)
                 return
         
         # 处理API请求
-        self.send_response(200)
-        self.send_header('Content-type', 'application/json')
-        self._set_cors_headers()
-        self.end_headers()
-        
         if self.path == '/api':
             response = {
                 "message": "🤖 AI Code Generator - Simple Server with Project Management",
@@ -153,18 +140,32 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
                 ]
             }
             logger.info(f"🏠 返回主页信息给 {client_ip}")
+            self._send_json_response(response)
+            return
         elif self.path == '/health':
             response = {"status": "healthy", "server": "simple"}
             logger.info(f"🏥 健康检查请求来自 {client_ip}")
+            self._send_json_response(response)
+            return
         elif self.path == '/api/v1/projects':
             # 获取项目列表
+            import time
+            start_time = time.time()
+            logger.info(f"📋 开始处理项目列表请求来自 {client_ip}")
             response = self._handle_projects_list()
-            logger.info(f"📋 项目列表请求来自 {client_ip}")
+            end_time = time.time()
+            logger.info(f"📋 项目列表请求完成 {client_ip}, 耗时: {end_time - start_time:.2f}秒")
+            
+            # 发送JSON响应
+            self._send_json_response(response)
+            return
         elif self.path.startswith('/api/v1/projects/') and '/history' in self.path:
             # 获取项目历史记录
             project_id = self.path.split('/')[-2]  # api/v1/projects/{id}/history
             response = self._handle_project_history(project_id)
             logger.info(f"📚 项目历史请求: {project_id} from {client_ip}")
+            self._send_json_response(response)
+            return
         elif self.path.startswith('/api/v1/projects/') and '/version/' in self.path:
             # 获取特定版本详情
             path_parts = self.path.split('/')
@@ -172,11 +173,15 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
             version = int(path_parts[6])  # api/v1/projects/{id}/version/{version}
             response = self._handle_version_detail(project_id, version)
             logger.info(f"📖 版本详情请求: {project_id}/v{version} from {client_ip}")
+            self._send_json_response(response)
+            return
         elif self.path.startswith('/api/v1/projects/') and '/files/' not in self.path and '/download' not in self.path and '/history' not in self.path and '/version/' not in self.path:
             # 获取项目详情
             project_id = self.path.split('/')[-1]
             response = self._handle_project_detail(project_id)
             logger.info(f"🔍 项目详情请求: {project_id} from {client_ip}")
+            self._send_json_response(response)
+            return
         elif self.path.startswith('/api/v1/projects/') and '/files/' in self.path:
             # 获取项目文件
             path_parts = self.path.split('/')
@@ -184,6 +189,8 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
             file_path = '/'.join(path_parts[6:])  # api/v1/projects/{id}/files/{file_path}
             response = self._handle_project_file(project_id, file_path)
             logger.info(f"📄 项目文件请求: {project_id}/{file_path} from {client_ip}")
+            self._send_json_response(response)
+            return
         elif self.path.startswith('/api/v1/projects/') and self.path.endswith('/download'):
             # 下载项目
             project_id = self.path.split('/')[-2]
@@ -192,8 +199,7 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
         else:
             response = {"error": "Not found"}
             logger.warning(f"❌ 404 路径不存在: {self.path} from {client_ip}")
-        
-        self.wfile.write(json.dumps(response, ensure_ascii=False).encode('utf-8'))
+            self._send_json_response(response, 404)
     
     def do_POST(self):
         """处理POST请求"""
@@ -226,12 +232,7 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
                 else:
                     logger.info(f"✅ 代码生成成功，代码长度: {len(result.get('code', ''))}")
                 
-                self.send_response(200)
-                self.send_header('Content-type', 'application/json')
-                self._set_cors_headers()
-                self.end_headers()
-                
-                self.wfile.write(json.dumps(result, ensure_ascii=False).encode('utf-8'))
+                self._send_json_response(result)
                 
             except Exception as e:
                 logger.error(f"💥 代码生成异常: {str(e)} from {client_ip}")
@@ -264,12 +265,7 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
                 else:
                     logger.info(f"✅ 代码执行成功")
                 
-                self.send_response(200)
-                self.send_header('Content-type', 'application/json')
-                self._set_cors_headers()
-                self.end_headers()
-                
-                self.wfile.write(json.dumps(result, ensure_ascii=False).encode('utf-8'))
+                self._send_json_response(result)
                 
             except Exception as e:
                 logger.error(f"💥 代码执行异常: {str(e)} from {client_ip}")
@@ -321,12 +317,7 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
                         logger.error(f"❌ 项目更新失败: {update_result.get('error')}")
                         result = {"error": f"❌ Project update failed: {update_result.get('error')}"}
                 
-                self.send_response(200)
-                self.send_header('Content-type', 'application/json')
-                self._set_cors_headers()
-                self.end_headers()
-                
-                self.wfile.write(json.dumps(result, ensure_ascii=False).encode('utf-8'))
+                self._send_json_response(result)
                 
             except Exception as e:
                 logger.error(f"💥 项目更新异常: {str(e)} from {client_ip}")
@@ -359,12 +350,7 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
                 else:
                     logger.error(f"❌ 版本恢复失败: {result.get('error')}")
                 
-                self.send_response(200)
-                self.send_header('Content-type', 'application/json')
-                self._set_cors_headers()
-                self.end_headers()
-                
-                self.wfile.write(json.dumps(result, ensure_ascii=False).encode('utf-8'))
+                self._send_json_response(result)
                 
             except Exception as e:
                 logger.error(f"💥 版本恢复异常: {str(e)} from {client_ip}")
@@ -379,6 +365,30 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Origin', '*')
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+    
+    def _send_json_response(self, data, status_code=200):
+        """统一发送JSON响应"""
+        try:
+            json_data = json.dumps(data, ensure_ascii=False).encode('utf-8')
+            self.send_response(status_code)
+            self.send_header('Content-type', 'application/json')
+            self.send_header('Content-Length', str(len(json_data)))
+            self._set_cors_headers()
+            self.end_headers()
+            self.wfile.write(json_data)
+        except Exception as e:
+            logger.error(f"❌ 发送JSON响应失败: {str(e)}")
+            # 如果发送失败，尝试发送错误响应
+            try:
+                error_data = json.dumps({"success": False, "error": "Internal server error"}, ensure_ascii=False).encode('utf-8')
+                self.send_response(500)
+                self.send_header('Content-type', 'application/json')
+                self.send_header('Content-Length', str(len(error_data)))
+                self._set_cors_headers()
+                self.end_headers()
+                self.wfile.write(error_data)
+            except:
+                pass  # 无法发送错误响应，忽略
     
     def do_DELETE(self):
         """处理DELETE请求"""
@@ -399,12 +409,7 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
                     response = {"success": False, "error": "项目不存在或删除失败"}
                     logger.warning(f"❌ 项目删除失败: {project_id}")
                 
-                self.send_response(200)
-                self.send_header('Content-type', 'application/json')
-                self._set_cors_headers()
-                self.end_headers()
-                
-                self.wfile.write(json.dumps(response, ensure_ascii=False).encode('utf-8'))
+                self._send_json_response(response)
                 
             except Exception as e:
                 logger.error(f"💥 项目删除异常: {str(e)} from {client_ip}")

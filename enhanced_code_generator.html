@@ -849,14 +849,23 @@
                 const response = await fetch('/api/v1/projects');
                 const data = await response.json();
                 
+                console.log('API响应数据:', data); // 添加调试日志
+                
                 if (data.success && data.projects) {
                     displayProjects(data.projects);
+                } else {
+                    console.error('数据格式不正确:', data);
+                    document.getElementById('projectsList').innerHTML = `
+                        <div style="text-align: center; color: #dc3545; padding: 20px;">
+                            加载失败: 数据格式错误
+                        </div>
+                    `;
                 }
             } catch (error) {
                 console.error('加载项目列表失败:', error);
                 document.getElementById('projectsList').innerHTML = `
                     <div style="text-align: center; color: #dc3545; padding: 20px;">
-                        加载失败
+                        加载失败: ${error.message}
                     </div>
                 `;
             }
@@ -1033,26 +1042,13 @@
         // 生成交互式演示
         async function generateInteractiveDemo(projectId, projectName, requirement, fileName) {
             try {
-                // 首先获取源文件内容作为参考
+                // 获取源文件内容
                 const response = await fetch(`/api/v1/projects/${projectId}/files/${fileName}`);
                 const data = await response.json();
                 const sourceContent = data.success ? data.content : '';
                 
-                // 根据项目类型生成对应的HTML演示
-                let demoHTML = '';
-                const lowerName = projectName.toLowerCase();
-                const lowerReq = requirement.toLowerCase();
-                
-                if (lowerName.includes('待办') || lowerName.includes('todo') || lowerReq.includes('待办') || lowerReq.includes('任务')) {
-                    demoHTML = generateTodoListDemo(projectName, requirement, sourceContent);
-                } else if (lowerName.includes('计算器') || lowerName.includes('calculator') || lowerReq.includes('计算')) {
-                    demoHTML = generateCalculatorDemo(projectName, requirement, sourceContent);
-                } else if (lowerName.includes('时钟') || lowerName.includes('clock') || lowerReq.includes('时间')) {
-                    demoHTML = generateClockDemo(projectName, requirement, sourceContent);
-                } else {
-                    // 通用演示模板
-                    demoHTML = generateGenericDemo(projectName, requirement, sourceContent);
-                }
+                // 为待办事项项目生成简单的演示页面
+                const demoHTML = '<html><head><title>' + projectName + '</title><style>body{font-family:Arial;padding:20px;background:#f5f5f5}h1{color:#333}.demo{background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1)}</style></head><body><h1>' + projectName + '</h1><div class="demo"><p><strong>项目需求:</strong> ' + requirement + '</p><p><strong>演示说明:</strong> 这是一个自动生成项目的演示界面。</p><pre>' + sourceContent.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre></div></body></html>';
                 
                 // 在新窗口中显示演示
                 const demoWindow = window.open('', '_blank', 'width=900,height=700');
@@ -1065,462 +1061,15 @@
             }
         }
         
-        // 生成待办事项列表演示
-        function generateTodoListDemo(projectName, requirement, sourceContent) {
-            return `
-                <!DOCTYPE html>
-                <html lang="zh-CN">
-                <head>
-                    <meta charset="UTF-8">
-                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                    <title>${projectName} - 交互式演示</title>
-                    <style>
-                        * { margin: 0; padding: 0; box-sizing: border-box; }
-                        body { 
-                            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-                            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                            min-height: 100vh; padding: 20px;
-                        }
-                        .container { 
-                            max-width: 600px; margin: 0 auto; background: white; 
-                            border-radius: 15px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
-                            overflow: hidden;
-                        }
-                        .header { 
-                            background: #4CAF50; color: white; padding: 20px; text-align: center;
-                        }
-                        .header h1 { margin-bottom: 10px; }
-                        .input-section { 
-                            padding: 20px; border-bottom: 1px solid #eee;
-                        }
-                        .input-group { 
-                            display: flex; gap: 10px;
-                        }
-                        .todo-input { 
-                            flex: 1; padding: 12px; border: 2px solid #ddd; border-radius: 8px;
-                            font-size: 16px; outline: none; transition: border-color 0.3s;
-                        }
-                        .todo-input:focus { border-color: #4CAF50; }
-                        .add-btn { 
-                            padding: 12px 20px; background: #4CAF50; color: white; border: none;
-                            border-radius: 8px; cursor: pointer; font-size: 16px; transition: background 0.3s;
-                        }
-                        .add-btn:hover { background: #45a049; }
-                        .todo-list { padding: 20px; }
-                        .todo-item { 
-                            display: flex; align-items: center; padding: 15px; margin-bottom: 10px;
-                            background: #f8f9fa; border-radius: 8px; transition: all 0.3s;
-                        }
-                        .todo-item:hover { background: #e9ecef; transform: translateY(-2px); }
-                        .todo-item.completed { 
-                            opacity: 0.7; text-decoration: line-through;
-                        }
-                        .todo-checkbox { 
-                            margin-right: 15px; width: 20px; height: 20px; cursor: pointer;
-                        }
-                        .todo-text { flex: 1; font-size: 16px; }
-                        .delete-btn { 
-                            background: #f44336; color: white; border: none; padding: 8px 12px;
-                            border-radius: 5px; cursor: pointer; transition: background 0.3s;
-                        }
-                        .delete-btn:hover { background: #da190b; }
-                        .stats { 
-                            padding: 20px; background: #f8f9fa; text-align: center; color: #666;
-                        }
-                        .source-info {
-                            margin: 20px; padding: 15px; background: #e3f2fd; border-radius: 8px;
-                            border-left: 4px solid #2196F3;
-                        }
-                        .source-info h3 { color: #1976D2; margin-bottom: 10px; }
-                        .source-content { 
-                            background: white; padding: 10px; border-radius: 5px; 
-                            font-family: monospace; font-size: 12px; color: #666;
-                            white-space: pre-wrap; max-height: 100px; overflow-y: auto;
-                        }
-                    </style>
-                </head>
-                <body>
-                    <div class="container">
-                        <div class="header">
-                            <h1>📝 待办事项列表</h1>
-                            <p>${requirement}</p>
-                        </div>
-                        
-                        <div class="input-section">
-                            <div class="input-group">
-                                <input type="text" class="todo-input" placeholder="输入新的待办事项..." id="todoInput">
-                                <button class="add-btn" onclick="addTodo()">➕ 添加</button>
-                            </div>
-                        </div>
-                        
-                        <div class="todo-list" id="todoList">
-                            <!-- 演示数据 -->
-                            <div class="todo-item">
-                                <input type="checkbox" class="todo-checkbox" onchange="toggleTodo(this)">
-                                <span class="todo-text">学习JavaScript</span>
-                                <button class="delete-btn" onclick="deleteTodo(this)">🗑️</button>
-                            </div>
-                            <div class="todo-item">
-                                <input type="checkbox" class="todo-checkbox" onchange="toggleTodo(this)">
-                                <span class="todo-text">完成项目演示</span>
-                                <button class="delete-btn" onclick="deleteTodo(this)">🗑️</button>
-                            </div>
-                        </div>
-                        
-                        <div class="stats" id="stats">
-                            总计: 2 项 | 已完成: 0 项 | 待完成: 2 项
-                        </div>
-                        
-                        <div class="source-info">
-                            <h3>🔍 原始项目信息</h3>
-                            <div class="source-content">${sourceContent.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
-                        </div>
-                    </div>
-                    
-                    <script>
-                        let todos = [];
-                        let nextId = 1;
-                        
-                        // 添加待办事项
-                        function addTodo() {
-                            const input = document.getElementById('todoInput');
-                            const text = input.value.trim();
-                            
-                            if (text) {
-                                todos.push({ id: nextId++, text, completed: false });
-                                input.value = '';
-                                renderTodos();
-                            }
-                        }
-                        
-                        // 切换完成状态
-                        function toggleTodo(checkbox) {
-                            const todoItem = checkbox.closest('.todo-item');
-                            if (checkbox.checked) {
-                                todoItem.classList.add('completed');
-                            } else {
-                                todoItem.classList.remove('completed');
-                            }
-                            updateStats();
-                        }
-                        
-                        // 删除待办事项
-                        function deleteTodo(btn) {
-                            const todoItem = btn.closest('.todo-item');
-                            todoItem.style.animation = 'slideOut 0.3s ease';
-                            setTimeout(() => todoItem.remove(), 300);
-                            setTimeout(updateStats, 300);
-                        }
-                        
-                        // 渲染待办事项列表
-                        function renderTodos() {
-                            const list = document.getElementById('todoList');
-                            const newItems = todos.map(todo => \`
-                                <div class="todo-item">
-                                    <input type="checkbox" class="todo-checkbox" onchange="toggleTodo(this)" \${todo.completed ? 'checked' : ''}>
-                                    <span class="todo-text">\${todo.text}</span>
-                                    <button class="delete-btn" onclick="deleteTodo(this)">🗑️</button>
-                                </div>
-                            \`).join('');
-                            
-                            list.innerHTML = newItems + list.innerHTML;
-                            updateStats();
-                        }
-                        
-                        // 更新统计信息
-                        function updateStats() {
-                            const items = document.querySelectorAll('.todo-item');
-                            const completed = document.querySelectorAll('.todo-item.completed');
-                            const total = items.length;
-                            const completedCount = completed.length;
-                            const remaining = total - completedCount;
-                            
-                            document.getElementById('stats').textContent = 
-                                \`总计: \${total} 项 | 已完成: \${completedCount} 项 | 待完成: \${remaining} 项\`;
-                        }
-                        
-                        // 回车键添加
-                        document.getElementById('todoInput').addEventListener('keypress', function(e) {
-                            if (e.key === 'Enter') {
-                                addTodo();
-                            }
-                        });
-                        
-                        // 添加动画样式
-                        const style = document.createElement('style');
-                        style.textContent = \`
-                            @keyframes slideOut {
-                                from { transform: translateX(0); opacity: 1; }
-                                to { transform: translateX(100%); opacity: 0; }
-                            }
-                        \`;
-                        document.head.appendChild(style);
-                    </script>
-                </body>
-                </html>
-            `;
-        }
-        
-        // 生成计算器演示
-        function generateCalculatorDemo(projectName, requirement, sourceContent) {
-            return `
-                <!DOCTYPE html>
-                <html lang="zh-CN">
-                <head>
-                    <meta charset="UTF-8">
-                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                    <title>${projectName} - 交互式演示</title>
-                    <style>
-                        * { margin: 0; padding: 0; box-sizing: border-box; }
-                        body { 
-                            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-                            background: linear-gradient(135deg, #2c3e50 0%, #3498db 100%);
-                            min-height: 100vh; display: flex; align-items: center; justify-content: center;
-                            padding: 20px;
-                        }
-                        .calculator { 
-                            background: white; border-radius: 20px; padding: 30px;
-                            box-shadow: 0 20px 40px rgba(0,0,0,0.2); max-width: 400px; width: 100%;
-                        }
-                        .header { text-align: center; margin-bottom: 20px; }
-                        .display { 
-                            background: #2c3e50; color: white; padding: 20px; border-radius: 10px;
-                            font-size: 24px; text-align: right; margin-bottom: 20px; min-height: 60px;
-                            display: flex; align-items: center; justify-content: flex-end;
-                        }
-                        .buttons { 
-                            display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;
-                        }
-                        .btn { 
-                            padding: 20px; font-size: 18px; border: none; border-radius: 10px;
-                            cursor: pointer; transition: all 0.2s; font-weight: bold;
-                        }
-                        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
-                        .btn.number { background: #ecf0f1; color: #2c3e50; }
-                        .btn.operator { background: #3498db; color: white; }
-                        .btn.equals { background: #e74c3c; color: white; grid-column: span 2; }
-                        .btn.clear { background: #f39c12; color: white; }
-                        .source-info {
-                            margin-top: 20px; padding: 15px; background: #e3f2fd; border-radius: 10px;
-                            border-left: 4px solid #2196F3;
-                        }
-                        .source-info h3 { color: #1976D2; margin-bottom: 10px; font-size: 14px; }
-                        .source-content { 
-                            background: white; padding: 10px; border-radius: 5px; 
-                            font-family: monospace; font-size: 11px; color: #666;
-                            white-space: pre-wrap; max-height: 80px; overflow-y: auto;
-                        }
-                    </style>
-                </head>
-                <body>
-                    <div class="calculator">
-                        <div class="header">
-                            <h1>🧮 计算器</h1>
-                            <p>${requirement}</p>
-                        </div>
-                        
-                        <div class="display" id="display">0</div>
-                        
-                        <div class="buttons">
-                            <button class="btn clear" onclick="clearDisplay()">C</button>
-                            <button class="btn operator" onclick="appendToDisplay('/')">/</button>
-                            <button class="btn operator" onclick="appendToDisplay('*')">×</button>
-                            <button class="btn operator" onclick="deleteLast()">⌫</button>
-                            
-                            <button class="btn number" onclick="appendToDisplay('7')">7</button>
-                            <button class="btn number" onclick="appendToDisplay('8')">8</button>
-                            <button class="btn number" onclick="appendToDisplay('9')">9</button>
-                            <button class="btn operator" onclick="appendToDisplay('-')">-</button>
-                            
-                            <button class="btn number" onclick="appendToDisplay('4')">4</button>
-                            <button class="btn number" onclick="appendToDisplay('5')">5</button>
-                            <button class="btn number" onclick="appendToDisplay('6')">6</button>
-                            <button class="btn operator" onclick="appendToDisplay('+')">+</button>
-                            
-                            <button class="btn number" onclick="appendToDisplay('1')">1</button>
-                            <button class="btn number" onclick="appendToDisplay('2')">2</button>
-                            <button class="btn number" onclick="appendToDisplay('3')">3</button>
-                            <button class="btn equals" onclick="calculate()" rowspan="2">=</button>
-                            
-                            <button class="btn number" onclick="appendToDisplay('0')" style="grid-column: span 2;">0</button>
-                            <button class="btn number" onclick="appendToDisplay('.')">.</button>
-                        </div>
-                        
-                        <div class="source-info">
-                            <h3>🔍 原始项目信息</h3>
-                            <div class="source-content">${sourceContent.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
-                        </div>
-                    </div>
-                    
-                    <script>
-                        let display = document.getElementById('display');
-                        let currentInput = '0';
-                        let shouldResetDisplay = false;
-                        
-                        function updateDisplay() {
-                            display.textContent = currentInput;
-                        }
-                        
-                        function appendToDisplay(value) {
-                            if (shouldResetDisplay) {
-                                currentInput = '';
-                                shouldResetDisplay = false;
-                            }
-                            
-                            if (currentInput === '0' && value !== '.') {
-                                currentInput = value;
-                            } else {
-                                currentInput += value;
-                            }
-                            updateDisplay();
-                        }
-                        
-                        function clearDisplay() {
-                            currentInput = '0';
-                            shouldResetDisplay = false;
-                            updateDisplay();
-                        }
-                        
-                        function deleteLast() {
-                            if (currentInput.length > 1) {
-                                currentInput = currentInput.slice(0, -1);
-                            } else {
-                                currentInput = '0';
-                            }
-                            updateDisplay();
-                        }
-                        
-                        function calculate() {
-                            try {
-                                // 替换显示符号为计算符号
-                                let expression = currentInput.replace(/×/g, '*');
-                                let result = eval(expression);
-                                currentInput = result.toString();
-                                shouldResetDisplay = true;
-                                updateDisplay();
-                            } catch (error) {
-                                currentInput = 'Error';
-                                shouldResetDisplay = true;
-                                updateDisplay();
-                                setTimeout(() => {
-                                    currentInput = '0';
-                                    shouldResetDisplay = false;
-                                    updateDisplay();
-                                }, 1500);
-                            }
-                        }
-                        
-                        // 键盘支持
-                        document.addEventListener('keydown', function(e) {
-                            if (e.key >= '0' && e.key <= '9' || e.key === '.') {
-                                appendToDisplay(e.key);
-                            } else if (e.key === '+' || e.key === '-') {
-                                appendToDisplay(e.key);
-                            } else if (e.key === '*') {
-                                appendToDisplay('*');
-                            } else if (e.key === '/') {
-                                e.preventDefault();
-                                appendToDisplay('/');
-                            } else if (e.key === 'Enter' || e.key === '=') {
-                                calculate();
-                            } else if (e.key === 'Escape' || e.key === 'c' || e.key === 'C') {
-                                clearDisplay();
-                            } else if (e.key === 'Backspace') {
-                                deleteLast();
-                            }
-                        });
-                    </script>
-                </body>
-                </html>
-            `;
-        }
-        
-        // 生成通用演示模板
-        function generateGenericDemo(projectName, requirement, sourceContent) {
-            return `
-                <!DOCTYPE html>
-                <html lang="zh-CN">
-                <head>
-                    <meta charset="UTF-8">
-                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                    <title>${projectName} - 项目演示</title>
-                    <style>
-                        * { margin: 0; padding: 0; box-sizing: border-box; }
-                        body { 
-                            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-                            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                            min-height: 100vh; padding: 20px;
-                        }
-                        .container { 
-                            max-width: 800px; margin: 0 auto; background: white; 
-                            border-radius: 15px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
-                            overflow: hidden;
-                        }
-                        .header { 
-                            background: #4CAF50; color: white; padding: 30px; text-align: center;
-                        }
-                        .content { 
-                            padding: 30px;
-                        }
-                        .demo-note {
-                            background: #fff3cd; border: 1px solid #ffeaa7; color: #856404;
-                            padding: 15px; border-radius: 8px; margin-bottom: 20px;
-                        }
-                        .source-info {
-                            background: #e3f2fd; border-left: 4px solid #2196F3;
-                            padding: 20px; border-radius: 8px;
-                        }
-                        .source-info h3 { color: #1976D2; margin-bottom: 15px; }
-                        .source-content { 
-                            background: white; padding: 15px; border-radius: 5px; 
-                            font-family: monospace; font-size: 14px; color: #333;
-                            white-space: pre-wrap; line-height: 1.4;
-                            border: 1px solid #dee2e6;
-                        }
-                    </style>
-                </head>
-                <body>
-                    <div class="container">
-                        <div class="header">
-                            <h1>📋 ${projectName}</h1>
-                            <p style="margin-top: 10px; opacity: 0.9;">${requirement}</p>
-                        </div>
-                        
-                        <div class="content">
-                            <div class="demo-note">
-                                <strong>💻 项目演示</strong><br>
-                                这是一个自动生成的项目演示页面。由于项目类型为"auto"，暂时显示源代码内容。
-                                完整的交互式应用需要进一步的开发实现。
-                            </div>
-                            
-                            <div class="source-info">
-                                <h3>📄 项目源代码</h3>
-                                <div class="source-content">${sourceContent.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
-                            </div>
-                        </div>
-                    </div>
-                </body>
-                </html>
-            `;
-        }
-        
-        // 生成时钟演示（占位函数）
-        function generateClockDemo(projectName, requirement, sourceContent) {
-            // 这里可以添加时钟相关的演示代码
-            return generateGenericDemo(projectName, requirement, sourceContent);
-        }
-        
         // 显示文件内容预览
         async function showFilePreview(projectId, fileName, projectName) {
             try {
                 const response = await fetch(`/api/v1/projects/${projectId}/files/${fileName}`);
-                
                 if (!response.ok) {
                     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
                 }
                 
                 const data = await response.json();
-                
                 if (!data.success) {
                     throw new Error(data.error || '获取文件内容失败');
                 }
@@ -1532,53 +1081,30 @@
                 previewWindow.document.write(`
                     <html>
                     <head>
-                        <title>预览: ${fileName} - ${projectName}</title>
+                        <title>${fileName}</title>
                         <style>
-                            body { 
-                                font-family: 'Courier New', monospace; 
-                                margin: 20px; 
-                                background: #f8f9fa; 
-                                line-height: 1.5;
-                            }
-                            .header { 
-                                background: #007bff; 
-                                color: white; 
-                                padding: 15px; 
-                                margin: -20px -20px 20px -20px; 
-                                border-radius: 5px 5px 0 0;
-                            }
-                            .content { 
-                                background: white; 
-                                padding: 20px; 
-                                border-radius: 5px; 
-                                white-space: pre-wrap; 
-                                border: 1px solid #dee2e6;
-                                font-size: 14px;
-                                color: #333;
-                            }
-                            .file-info {
-                                background: #e9ecef;
-                                padding: 10px;
-                                margin: -20px -20px 20px -20px;
-                                border-radius: 0 0 5px 5px;
-                                font-size: 12px;
-                                color: #6c757d;
-                            }
+                            body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+                            .header { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+                            .header h2 { color: #2a5298; margin: 0 0 10px 0; }
+                            .info { color: #666; font-size: 14px; margin-bottom: 10px; }
+                            .content { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+                            pre { white-space: pre-wrap; word-wrap: break-word; font-family: 'Consolas', monospace; line-height: 1.4; }
                         </style>
                     </head>
                     <body>
                         <div class="header">
                             <h2>📄 ${fileName}</h2>
-                            <p>项目: ${projectName}</p>
+                            <div class="info">项目: ${projectName}</div>
+                            <div class="info">文件大小: ${content.length} 字符 | 项目ID: ${data.project_id}</div>
                         </div>
-                        <div class="file-info">
-                            文件大小: ${content.length} 字符 | 项目ID: ${data.project_id}
+                        <div class="content">
+                            <pre>${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
                         </div>
-                        <div class="content">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
                     </body>
                     </html>
                 `);
                 previewWindow.document.close();
+                
             } catch (error) {
                 console.error('获取文件内容失败:', error);
                 alert('获取文件内容失败: ' + error.message);
@@ -1665,8 +1191,8 @@
             checkServerStatus();
         }
 
-        // 定期检查服务器状态
-        setInterval(checkServerStatus, 30000);
+        // 定期检查服务器状态（降低频率以减少服务器负载）
+        setInterval(checkServerStatus, 60000);
     </script>
 </body>
 </html>

@@ -141,6 +141,10 @@ class SimpleProjectManager:
     def list_projects(self) -> List[Dict[str, Any]]:
         """获取项目列表"""
         try:
+            import time
+            start_time = time.time()
+            logger.info(f"📋 开始扫描项目目录: {self.projects_root}")
+            
             projects = []
             
             for project_dir in self.projects_root.iterdir():
@@ -153,10 +157,9 @@ class SimpleProjectManager:
                         with open(metadata_file, 'r', encoding='utf-8') as f:
                             metadata = json.load(f)
                         
-                        # 添加文件统计
-                        file_count = len([f for f in project_dir.rglob("*") if f.is_file() and not f.name.startswith('.')])
-                        metadata["file_count"] = file_count
-                        metadata["size"] = self._get_dir_size(project_dir)
+                        # 优化：延迟加载文件统计，避免扫描备份目录
+                        metadata["file_count"] = self._get_project_file_count_fast(project_dir)
+                        metadata["size"] = 0  # 暂时不计算大小以提升性能
                         
                         projects.append(metadata)
                     except Exception as e:
@@ -165,7 +168,8 @@ class SimpleProjectManager:
             # 按更新时间排序
             projects.sort(key=lambda x: x.get("updated_at", ""), reverse=True)
             
-            logger.info(f"📋 获取项目列表成功，共 {len(projects)} 个项目")
+            end_time = time.time()
+            logger.info(f"📋 获取项目列表成功，共 {len(projects)} 个项目, 总耗时: {end_time - start_time:.2f}秒")
             return projects
             
         except Exception as e:
@@ -610,6 +614,41 @@ node main.js
                     total_size += file_path.stat().st_size
             return total_size
         except:
+            return 0
+    
+    def _get_dir_stats(self, directory: Path):
+        """获取目录统计信息（文件数量和总大小）- 性能优化版本"""
+        try:
+            file_count = 0
+            total_size = 0
+            
+            for file_path in directory.rglob("*"):
+                if file_path.is_file() and not file_path.name.startswith('.'):
+                    file_count += 1
+                    try:
+                        total_size += file_path.stat().st_size
+                    except (OSError, PermissionError):
+                        # 如果无法获取文件大小，忽略该文件但仍计入文件数
+                        pass
+            
+            return file_count, total_size
+        except Exception as e:
+            logger.warning(f"⚠️ 获取目录统计失败: {directory} - {e}")
+            return 0, 0
+    
+    def _get_project_file_count_fast(self, project_dir: Path) -> int:
+        """快速获取项目文件数量，只扫描根目录，不包括backups目录"""
+        try:
+            file_count = 0
+            
+            # 只扫描项目根目录的文件
+            for file_path in project_dir.iterdir():
+                if file_path.is_file() and not file_path.name.startswith('.') and file_path.name != 'project_metadata.json':
+                    file_count += 1
+            
+            return file_count
+        except Exception as e:
+            logger.warning(f"⚠️ 快速获取文件数量失败: {project_dir} - {e}")
             return 0
     
     def get_project_history(self, project_id: str) -> Dict[str, Any]:
