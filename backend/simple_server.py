@@ -187,10 +187,35 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
             path_parts = self.path.split('/')
             project_id = path_parts[4]
             file_path = '/'.join(path_parts[6:])  # api/v1/projects/{id}/files/{file_path}
-            response = self._handle_project_file(project_id, file_path)
-            logger.info(f"📄 项目文件请求: {project_id}/{file_path} from {client_ip}")
-            self._send_json_response(response)
-            return
+            
+            # 对于HTML文件，直接返回HTML内容用于预览
+            if file_path.endswith('.html'):
+                try:
+                    content = project_manager.get_project_file(project_id, file_path)
+                    if content is not None:
+                        self.send_response(200)
+                        self.send_header('Content-type', 'text/html; charset=utf-8')
+                        self._set_cors_headers()
+                        self.end_headers()
+                        self.wfile.write(content.encode('utf-8'))
+                        logger.info(f"📄 HTML文件预览: {project_id}/{file_path} from {client_ip}")
+                        return
+                    else:
+                        response = {"success": False, "error": "HTML文件不存在"}
+                        logger.warning(f"❌ HTML文件不存在: {project_id}/{file_path} from {client_ip}")
+                        self._send_json_response(response, 404)
+                        return
+                except Exception as e:
+                    logger.error(f"❌ 获取HTML文件失败: {str(e)}")
+                    response = {"success": False, "error": str(e)}
+                    self._send_json_response(response, 500)
+                    return
+            else:
+                # 其他文件返回JSON格式
+                response = self._handle_project_file(project_id, file_path)
+                logger.info(f"📄 项目文件请求: {project_id}/{file_path} from {client_ip}")
+                self._send_json_response(response)
+                return
         elif self.path.startswith('/api/v1/projects/') and self.path.endswith('/download'):
             # 下载项目
             project_id = self.path.split('/')[-2]
