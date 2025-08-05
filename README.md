@@ -46,7 +46,25 @@ ANTHROPIC_API_KEY=sk-ant-your-actual-api-key-here
 .\start.bat
 ```
 
-### 4. 手动启动 (可选)
+### 4. 访问应用 ⭐ **重要**
+启动成功后，在浏览器中访问：
+
+**✅ 正确访问地址：** http://localhost:8001/
+
+**❌ 常见错误：**
+- 不要直接双击 `enhanced_code_generator.html` 文件
+- 不要使用 `file:///` 开头的本地文件地址
+- 如果浏览器显示 `file://` 地址，请清除浏览器缓存或使用无痕模式
+
+**🔧 如果无法访问：**
+```bash
+# 检查服务器状态
+curl http://localhost:8001/health
+
+# 应该返回：{"status": "healthy", "server": "simple"}
+```
+
+### 5. 手动启动 (可选)
 如果自动启动失败，可以手动执行：
 ```bash
 # 1. 创建虚拟环境
@@ -75,13 +93,20 @@ python simple_server.py
 
 访问以下地址确认服务正常：
 - **健康检查**: http://localhost:8001/health
+- **主界面**: http://localhost:8001/ ⭐ **这是你要访问的页面**
 - **API文档**: http://localhost:8001/docs (如果可用)
 
+**⚠️ 重要提醒：**
+- 不要直接双击 `enhanced_code_generator.html` 文件
+- 必须通过服务器访问：`http://localhost:8001/`
+- 如果浏览器地址栏显示 `file:///` 开头，说明访问错误
+
 ### 6. 开始使用
-1. 服务启动后，可以通过API调用生成代码
-2. 使用POST请求到 `http://localhost:8001/api/v1/code/generate`
-3. 查看生成的项目文件在 `generated_projects/` 目录
-4. 支持项目管理API：`http://localhost:8001/api/v1/projects`
+1. **打开Web界面**: 访问 http://localhost:8001/
+2. **描述需求**: 在输入框中描述你想要的项目功能
+3. **AI生成代码**: AI将自动生成完整的项目代码
+4. **查看项目**: 右侧可查看项目列表和历史版本
+5. **迭代开发**: 选择项目后可提出修改需求
 
 ## 📁 项目结构
 
