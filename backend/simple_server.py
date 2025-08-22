@@ -462,18 +462,14 @@ class SimpleCodeGenHandler(BaseHTTPRequestHandler):
         start_time = time.time()
         
         try:
-            logger.info(f"🔑 检查 Anthropic API 密钥配置")
-            api_key = os.getenv('ANTHROPIC_API_KEY')
-            if not api_key or api_key == "your-anthropic-api-key-here":
-                logger.warning("⚠️ API密钥未配置，使用本地模式")
-                return self._generate_code_local(requirement, language)
-            
-            logger.info(f"🤖 初始化 Anthropic 客户端")
-            import anthropic
-            client = anthropic.Anthropic(api_key=api_key)
-            
-            # 使用新版API调用方式 (anthropic 0.60.0) - 改进的提示词
-            prompt = f"""Generate clean, executable {language} code for the following requirement:
+            # 优先豆包(Ark)，无则回退Anthropic，再无则本地模式
+            ark_key = os.getenv('ARK_API_KEY')
+            if ark_key:
+                import requests
+                base_url = os.getenv('ARK_BASE_URL', 'https://ark.cn-beijing.volces.com/api/v3')
+                model = os.getenv('ARK_MODEL', 'doubao-1-5-pro-32k-250115')
+
+                prompt = f"""Generate clean, executable {language} code for the following requirement:
 {requirement}
 
 IMPORTANT INSTRUCTIONS:
@@ -490,18 +486,71 @@ CODE:
 
 EXPLANATION:
 [brief explanation here]"""
-            
-            logger.info(f"📡 发送代码生成请求到 Claude")
-            response = client.messages.create(
-                model="claude-sonnet-4-20250514",
-                max_tokens=2000,
-                messages=[{"role": "user", "content": prompt}]
-            )
-            
-            generation_time = time.time() - start_time
-            logger.info(f"⏱️ Claude API 响应时间: {generation_time:.2f}秒")
-            
-            response_text = response.content[0].text
+
+                logger.info(f"📡 发送代码生成请求到 豆包: model={model}")
+                resp = requests.post(
+                    f"{base_url}/chat/completions",
+                    headers={
+                        'Content-Type': 'application/json',
+                        'Authorization': f'Bearer {ark_key}'
+                    },
+                    json={
+                        'model': model,
+                        'messages': [
+                            {"role": "system", "content": "You are a helpful assistant."},
+                            {"role": "user", "content": prompt}
+                        ],
+                        'stream': False
+                    },
+                    timeout=120
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                response_text = data["choices"][0]["message"]["content"]
+
+                generation_time = time.time() - start_time
+                logger.info(f"⏱️ 豆包 API 响应时间: {generation_time:.2f}秒")
+            else:
+                logger.info(f"🔑 检查 Anthropic API 密钥配置")
+                api_key = os.getenv('ANTHROPIC_API_KEY')
+                if not api_key or api_key == "your-anthropic-api-key-here":
+                    logger.warning("⚠️ API密钥未配置，使用本地模式")
+                    return self._generate_code_local(requirement, language)
+                
+                logger.info(f"🤖 初始化 Anthropic 客户端")
+                import anthropic
+                client = anthropic.Anthropic(api_key=api_key)
+                
+                # 使用新版API调用方式 (anthropic 0.60.0) - 改进的提示词
+                prompt = f"""Generate clean, executable {language} code for the following requirement:
+{requirement}
+
+IMPORTANT INSTRUCTIONS:
+1. Generate ONLY working, executable code
+2. Do NOT include any markdown formatting (no ```, no code blocks)
+3. Do NOT include comments explaining the code structure
+4. Use proper indentation with spaces (4 spaces per level)
+5. Make sure the code is syntactically correct and can run directly
+6. Keep it simple and focused on the requirement
+
+Format your response as:
+CODE:
+[clean executable code here - no markdown formatting]
+
+EXPLANATION:
+[brief explanation here]"""
+                
+                logger.info(f"📡 发送代码生成请求到 Claude")
+                response = client.messages.create(
+                    model="claude-sonnet-4-20250514",
+                    max_tokens=2000,
+                    messages=[{"role": "user", "content": prompt}]
+                )
+                
+                generation_time = time.time() - start_time
+                logger.info(f"⏱️ Claude API 响应时间: {generation_time:.2f}秒")
+                
+                response_text = response.content[0].text
             
             # 解析响应
             logger.info(f"📄 解析 Claude 响应内容")

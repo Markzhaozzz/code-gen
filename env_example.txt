@@ -18,8 +18,11 @@ REDIS_URL=redis://localhost:6379/0
 # 大模型API配置
 OPENAI_API_KEY=your-openai-api-key
 ANTHROPIC_API_KEY=your-anthropic-api-key
-DEFAULT_MODEL_PROVIDER=anthropic
-DEFAULT_MODEL_NAME=claude-sonnet-4-20250514
+# 豆包(Ark)
+ARK_API_KEY=your-ark-api-key
+ARK_BASE_URL=https://ark.cn-beijing.volces.com/api/v3
+DEFAULT_MODEL_PROVIDER=doubao
+DEFAULT_MODEL_NAME=doubao-1-5-pro-32k-250115
 
 # LangChain配置
 LANGCHAIN_TRACING_V2=false

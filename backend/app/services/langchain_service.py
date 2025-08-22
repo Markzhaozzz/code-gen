@@ -129,6 +129,15 @@ class LangChainService:
                     temperature=0.1,
                     max_tokens=2048
                 )
+            elif provider == "doubao":
+                # 使用 OpenAI 兼容接口（ChatOpenAI），但指向 Ark v3
+                self.models[model_key] = ChatOpenAI(
+                    model=model_name,
+                    api_key=(settings.ARK_API_KEY or settings.OPENAI_API_KEY),
+                    base_url=getattr(settings, "ARK_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3"),
+                    temperature=0.1,
+                    max_tokens=2048,
+                )
             else:
                 raise ValueError(f"不支持的模型提供商: {provider}")
         

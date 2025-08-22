@@ -29,8 +29,12 @@ class Settings(BaseSettings):
     # 大模型API配置
     OPENAI_API_KEY: Optional[str] = None
     ANTHROPIC_API_KEY: Optional[str] = None
-    DEFAULT_MODEL_PROVIDER: str = "anthropic"
-    DEFAULT_MODEL_NAME: str = "claude-sonnet-4-20250514"
+    # 豆包(Ark)配置
+    ARK_API_KEY: Optional[str] = None
+    ARK_BASE_URL: str = "https://ark.cn-beijing.volces.com/api/v3"
+    # 默认切换为豆包
+    DEFAULT_MODEL_PROVIDER: str = "doubao"
+    DEFAULT_MODEL_NAME: str = "doubao-1-5-pro-32k-250115"
     
     # LangChain配置
     LANGCHAIN_TRACING_V2: bool = False
